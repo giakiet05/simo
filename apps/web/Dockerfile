@@ -1,5 +1,6 @@
 # Build context: the repository root, because the app reads packages/shared.
-FROM node:26-alpine AS build
+# The result is the same on every processor, so it is built once.
+FROM --platform=$BUILDPLATFORM node:26-alpine AS build
 WORKDIR /src/apps/web
 COPY apps/web/package.json apps/web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
