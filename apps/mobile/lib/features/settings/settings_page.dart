@@ -1,0 +1,179 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/changes.dart';
+import '../../core/config.dart';
+import '../../core/data.dart';
+import '../../core/models.dart';
+import '../../core/session.dart';
+import '../../ui/controls.dart';
+import '../../ui/glyph.dart';
+import '../../ui/layout.dart';
+import '../../ui/line_icon.dart';
+import '../../ui/pickers.dart';
+import '../../ui/sheet.dart';
+import '../../ui/theme.dart';
+import '../overview/overview_page.dart';
+import 'export_page.dart';
+
+const _languages = {'vi': 'Tiếng Việt', 'en': 'English'};
+const _currencies = ['VND', 'USD', 'EUR', 'JPY', 'KRW', 'GBP', 'AUD', 'SGD', 'THB', 'CNY'];
+
+/// Preferences, data and the account.
+class SettingsPage extends ConsumerWidget {
+  /// Creates the screen.
+  const SettingsPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = ref.watch(l10nProvider);
+    final profile = ref.profile;
+    final changes = ref.read(changesProvider);
+    Future<void> change(String field, String title, String value, Map<String, String> options) async {
+      final picked = await pickOption(
+        context,
+        title: title,
+        value: value,
+        options: [for (final MapEntry(:key, value: label) in options.entries) (value: key, label: label, detail: null, leading: null)],
+      );
+      if (picked != null && picked.value != value) await changes.run((api) => api.patch('/me', {field: picked.value}));
+    }
+
+    Future<void> wipe() async {
+      final sure = await askSure(
+        context,
+        title: l.t('settings.wipeAsk'),
+        text: l.t('settings.wipeText'),
+        yes: l.t('common.delete'),
+        word: l.t('settings.wipeWord'),
+      );
+      if (!sure) return;
+      final reply = await changes.run((api) => api.post('/me/wipe', {'confirm': 'DELETE'}), done: (_) => l.t('settings.wiped'));
+      if (reply == null) return;
+      await ref.read(cacheProvider).clear();
+      if (context.mounted) Navigator.pop(context);
+    }
+
+    return SheetPage(
+      title: l.t('nav.settings'),
+      header: Row(
+        children: [
+          _Photo(profile.value),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(profile.value?.displayName ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: Styles.title),
+                Text(profile.value?.email ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
+              ],
+            ),
+          ),
+        ],
+      ),
+      children: [
+        Load(
+          profile,
+          heights: const [270, 60, 60],
+          builder: (profile) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SectionTitle(l.t('settings.app')),
+              CardBox(
+                children: [
+                  FieldRow(l.t('settings.theme'), icon: LineIcon.sun, muted: false, value: l.t('settings.light')),
+                  FieldRow(
+                    l.t('settings.language'),
+                    icon: LineIcon.globe,
+                    muted: false,
+                    value: _languages[profile.language] ?? profile.language,
+                    onTap: () => change('language', l.t('settings.language'), profile.language, _languages),
+                  ),
+                  FieldRow(
+                    l.t('settings.currency'),
+                    icon: LineIcon.banknote,
+                    muted: false,
+                    value: profile.currency,
+                    onTap: () => change('currency', l.t('settings.currency'), profile.currency, {
+                      for (final currency in {profile.currency, ..._currencies}) currency: currency,
+                    }),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              SectionTitle(l.t('settings.data')),
+              CardBox(
+                children: [
+                  FieldRow(l.t('settings.export'), icon: LineIcon.download, muted: false, onTap: () => openPage<void>(context, const ExportPage())),
+                ],
+              ),
+              const SizedBox(height: 14),
+              SectionTitle(l.t('settings.other')),
+              CardBox(
+                children: [
+                  FieldRow(
+                    l.t('settings.about'),
+                    icon: LineIcon.circleAlert,
+                    muted: false,
+                    value: Config.version,
+                    onTap: () => openPage<void>(context, const AboutPage()),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              MainButton(
+                l.t('settings.signOut'),
+                kind: ButtonKind.soft,
+                onPressed: () async {
+                  if (await changes.run((api) => api.post('/auth/logout')) != null) await ref.read(sessionProvider.notifier).end();
+                },
+              ),
+              if (profile.canWipe) ...[const SizedBox(height: 10), MainButton(l.t('settings.wipe'), kind: ButtonKind.danger, onPressed: wipe)],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Photo extends StatelessWidget {
+  const _Photo(this.profile);
+
+  static const _size = 58.0;
+
+  final Profile? profile;
+
+  @override
+  Widget build(BuildContext context) {
+    final letter = Avatar(profile?.displayName ?? '', size: _size);
+    final url = profile?.avatarUrl;
+    if (url == null || url.isEmpty) return letter;
+    return ClipOval(
+      child: Image.network(url, width: _size, height: _size, fit: BoxFit.cover, errorBuilder: (_, _, _) => letter),
+    );
+  }
+}
+
+/// The logo and the version.
+class AboutPage extends ConsumerWidget {
+  /// Creates the screen.
+  const AboutPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = ref.watch(l10nProvider);
+    return SheetPage(
+      title: l.t('settings.about'),
+      children: [
+        const SizedBox(height: 60),
+        const Center(child: Logo(size: 110, onBrand: false)),
+        const SizedBox(height: 18),
+        const Text('Simo', textAlign: TextAlign.center, style: Styles.hero),
+        Text(l.t('app.tagline'), textAlign: TextAlign.center, style: Styles.label),
+        const SizedBox(height: 28),
+        Text(l.t('settings.versionIs', {'version': Config.version}), textAlign: TextAlign.center, style: Styles.section),
+      ],
+    );
+  }
+}

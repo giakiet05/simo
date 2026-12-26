@@ -1,0 +1,21 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: simo-online
+  namespace: argocd
+  # No resources-finalizer: removing this file must never cascade-delete the database.
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/giakiet05/k3s-infra.git
+    targetRevision: HEAD
+    path: apps/simo-online
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: simo-online
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

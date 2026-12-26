@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Simo mark inside the 66dp safe zone of an adaptive icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="0.8" android:scaleY="0.8" android:translateX="15.29" android:translateY="12.47">
+        <path android:fillColor="#FFFFFF" android:pathData="M12 55a33 33 0 1 0 66 0a33 33 0 1 0 -66 0z"/>
+        <path android:strokeColor="@color/brand" android:strokeWidth="9.6" android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M31.32 76.42L58.97 64.80L31.03 45.20L68.97 29.26"/>
+        <path android:fillColor="#FFC94D" android:strokeColor="#FFC94D" android:strokeWidth="4" android:strokeLineJoin="round"
+            android:pathData="M59.90 18.96A39 39 0 0 1 81.28 40.68L82.78 17.83Z"/>
+    </group>
+</vector>

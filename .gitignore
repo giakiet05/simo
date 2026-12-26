@@ -1,0 +1,57 @@
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+client_secret*.json
+service-account*.json
+google-services.json
+GoogleService-Info.plist
+secret/
+secrets/
+kubeconfig*
+simo-online.env
+
+# Android signing and machine paths
+*.jks
+*.keystore
+key.properties
+local.properties
+*.apk
+*.aab
+
+# Databases and backups
+*.db
+*.sqlite
+*.sqlite3
+*.dump
+*.sql.gz
+backups/
+
+# Go
+bin/
+*.exe
+*.test
+*.out
+
+# Node / Web
+node_modules/
+*-debug.log*
+build/
+dist/
+
+# OS and IDEs
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.iml
+.claude/settings.local.json
+
+# Logs
+*.log
+tmp/

@@ -1,0 +1,33 @@
+# Server and web, through giakiet05/ci-templates:
+# - pull request into dev or main: lint, test and build what changed
+# - push to main: build, scan and publish the images
+# - tag v*: promote the images, write the new tag to giakiet05/k3s-infra for ArgoCD to roll out,
+#   create the GitHub release. Needs the secret GITOPS_TOKEN (contents: write on k3s-infra).
+name: pipeline
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  pipeline:
+    uses: giakiet05/ci-templates/.github/workflows/service.yml@main
+    with:
+      compose-file: deploy/compose.yaml
+      build-compose-file: deploy/compose.build.yaml
+      deploy: gitops
+      gitops-repo: giakiet05/k3s-infra
+      gitops-path: apps/simo-online
+    secrets: inherit

@@ -1,0 +1,178 @@
+// Package app wires every module together. It is the only package that knows them all.
+package app
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"time"
+
+	"github.com/gin-gonic/gin"
+
+	"simo-online/server/internal/account"
+	"simo-online/server/internal/ai"
+	"simo-online/server/internal/ai/llm"
+	"simo-online/server/internal/ai/tools"
+	"simo-online/server/internal/analytics"
+	"simo-online/server/internal/apperr"
+	"simo-online/server/internal/category"
+	"simo-online/server/internal/config"
+	"simo-online/server/internal/debt"
+	"simo-online/server/internal/events"
+	"simo-online/server/internal/export"
+	"simo-online/server/internal/goal"
+	"simo-online/server/internal/httpserver"
+	"simo-online/server/internal/postgres"
+	"simo-online/server/internal/recurring"
+	"simo-online/server/internal/transaction"
+	"simo-online/server/internal/undo"
+	"simo-online/server/internal/wallet"
+)
+
+const (
+	requestTimeout     = 15 * time.Second
+	signInsPerMinute   = 20
+	requestsPerMinute  = 600
+	pruneInterval      = 6 * time.Hour
+	readinessTimeout   = 2 * time.Second
+	shutdownGracePause = 10 * time.Second
+)
+
+// App is the assembled server.
+type App struct {
+	Handler   http.Handler
+	Recurring *recurring.Service
+
+	account   *account.Service
+	changes   *undo.Manager
+	assistant *ai.Module
+	config    config.Config
+}
+
+// New builds every module on one database pool, with the configured model provider.
+func New(cfg config.Config, pool postgres.Pool, logger *slog.Logger) (*App, error) {
+	return NewWithModel(cfg, pool, logger, nil)
+}
+
+// NewWithModel is New with another model client, which tests use to script answers.
+func NewWithModel(cfg config.Config, pool postgres.Pool, logger *slog.Logger, model llm.Client) (*App, error) {
+	hub := events.NewHub()
+	changes := undo.NewManager(pool, hub)
+	wallets := wallet.NewService(pool, changes)
+	categories := category.NewService(pool, changes)
+	transactions := transaction.NewService(pool, changes)
+	rules := recurring.NewService(pool, changes, hub)
+	debts := debt.NewService(pool, changes)
+	goals := goal.NewService(pool, changes)
+	stats := analytics.NewService(pool, wallets, categories, transactions, rules, goals)
+	exports := export.NewService(pool)
+	// Every other module works without this one. TestNothingDependsOnAI keeps it so.
+	assistant := ai.New(cfg.AI, pool, tools.Services{
+		Wallets: wallets, Categories: categories, Transactions: transactions, Rules: rules,
+		Debts: debts, Goals: goals, Stats: stats, Changes: changes,
+	}, model)
+
+	var verifier account.Verifier = account.NewGoogleVerifier(cfg.GoogleClientIDs)
+	if cfg.DevLogin {
+		logger.Warn("development sign-in is enabled")
+		verifier = account.DevVerifier{Next: verifier}
+	}
+	accounts := account.NewService(pool, verifier, categories, hub, !cfg.Production)
+	auth := account.NewHandler(accounts, cfg.WebOrigins, cfg.Production)
+
+	router := gin.New()
+	if err := router.SetTrustedProxies(cfg.TrustedProxies); err != nil {
+		return nil, fmt.Errorf("trusted proxies: %w", err)
+	}
+	router.Use(httpserver.Observe(logger), httpserver.Recover(logger), httpserver.Harden())
+	router.NoRoute(func(c *gin.Context) { httpserver.Fail(c, apperr.Missing("The page")) })
+	router.GET("/healthz", func(c *gin.Context) { c.Status(http.StatusOK) })
+	router.GET("/readyz", func(c *gin.Context) {
+		ctx, cancel := context.WithTimeout(c.Request.Context(), readinessTimeout)
+		defer cancel()
+		if _, err := postgres.Scalar[int](ctx, pool, `SELECT 1`); err != nil {
+			c.Status(http.StatusServiceUnavailable)
+			return
+		}
+		c.Status(http.StatusOK)
+	})
+
+	api := router.Group("/api/v1")
+	public := api.Group("", httpserver.Timeout(requestTimeout),
+		httpserver.Limit(httpserver.NewLimiter(signInsPerMinute), httpserver.ByIP))
+	limit := httpserver.Limit(httpserver.NewLimiter(requestsPerMinute), httpserver.ByUser)
+	// Streams stay open, so they authenticate but have no time limit.
+	streams := api.Group("", auth.Authenticate, limit)
+	private := api.Group("", httpserver.Timeout(requestTimeout), auth.Authenticate, limit)
+
+	auth.Register(public, private)
+	events.Register(streams, hub)
+	undo.Register(private, changes)
+	wallet.Register(private, wallets)
+	category.Register(private, categories)
+	transaction.Register(private, transactions)
+	recurring.Register(private, rules)
+	debt.Register(private, debts)
+	goal.Register(private, goals)
+	analytics.Register(private, stats)
+	export.Register(private, exports)
+	assistant.Register(streams, private)
+
+	return &App{Handler: router, Recurring: rules, account: accounts, changes: changes, assistant: assistant, config: cfg}, nil
+}
+
+// Run serves HTTP and background work until ctx ends, then finishes open requests.
+func (a *App) Run(ctx context.Context) error {
+	if err := a.assistant.Recover(ctx); err != nil {
+		return err
+	}
+	background, stop := context.WithCancel(ctx)
+	defer stop()
+	go a.Recurring.RunWorker(background, a.config.RecurringEvery)
+	go a.prune(background)
+
+	server := &http.Server{
+		Addr: ":" + a.config.Port, Handler: a.Handler,
+		ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 2 * time.Minute,
+	}
+	// Event streams never finish on their own; closing them lets Shutdown complete.
+	base, closeStreams := context.WithCancel(context.WithoutCancel(ctx))
+	defer closeStreams()
+	server.BaseContext = func(net.Listener) context.Context { return base }
+
+	failed := make(chan error, 1)
+	go func() { failed <- server.ListenAndServe() }()
+	slog.InfoContext(ctx, "server started", "port", a.config.Port)
+	select {
+	case err := <-failed:
+		return fmt.Errorf("serve: %w", err)
+	case <-ctx.Done():
+	}
+	slog.Info("server stopping")
+	time.AfterFunc(shutdownGracePause/2, closeStreams)
+	deadline, cancel := context.WithTimeout(context.Background(), shutdownGracePause)
+	defer cancel()
+	if err := server.Shutdown(deadline); err != nil && !errors.Is(err, context.DeadlineExceeded) {
+		return fmt.Errorf("shut down: %w", err)
+	}
+	return nil
+}
+
+// prune removes expired sessions and undo history that is too old to use.
+func (a *App) prune(ctx context.Context) {
+	ticker := time.NewTicker(pruneInterval)
+	defer ticker.Stop()
+	for {
+		if err := errors.Join(a.account.PruneSessions(ctx), a.changes.Prune(ctx)); err != nil && ctx.Err() == nil {
+			slog.ErrorContext(ctx, "cleanup failed", "error", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}

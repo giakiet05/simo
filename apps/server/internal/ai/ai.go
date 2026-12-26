@@ -1,0 +1,180 @@
+// Package ai is the assistant module. It calls the rest of the application; nothing
+// except the composition root may import it, so it can be removed or switched off.
+package ai
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+
+	"simo-online/server/internal/actor"
+	"simo-online/server/internal/ai/agent"
+	"simo-online/server/internal/ai/conversation"
+	"simo-online/server/internal/ai/llm"
+	"simo-online/server/internal/ai/tools"
+	"simo-online/server/internal/apperr"
+	"simo-online/server/internal/config"
+	"simo-online/server/internal/httpserver"
+	"simo-online/server/internal/page"
+	"simo-online/server/internal/postgres"
+)
+
+const heartbeatInterval = 15 * time.Second
+
+// Module is the assistant with its routes.
+type Module struct {
+	store *conversation.Store
+	agent *agent.Service // nil when the assistant is off
+}
+
+// New builds the module. A nil model means the provider from the configuration.
+func New(cfg config.AI, pool postgres.Pool, services tools.Services, model llm.Client) *Module {
+	module := &Module{store: conversation.NewStore(pool)}
+	if !cfg.Enabled {
+		return module
+	}
+	if model == nil {
+		model = llm.NewOpenAI(cfg.BaseURL, cfg.APIKey, cfg.Model, cfg.ReasoningEffort)
+	}
+	module.agent = agent.NewService(module.store, services, model, cfg)
+	return module
+}
+
+// Recover cleans up answers cut off by a restart.
+func (m *Module) Recover(ctx context.Context) error { return m.store.Recover(ctx) }
+
+// Register adds the /ai routes. streams must not have a time limit.
+func (m *Module) Register(streams, private gin.IRouter) {
+	streams = streams.Group("", m.requireEnabled)
+	private = private.Group("", m.requireEnabled)
+	streams.POST("/ai/messages", m.send)
+	private.GET("/ai/messages", m.list)
+	private.POST("/ai/messages/:id/stop", m.stop)
+	private.POST("/ai/actions/:id/confirm", m.decide(func(s *agent.Service) decision { return s.Confirm }))
+	private.POST("/ai/actions/:id/cancel", m.decide(func(s *agent.Service) decision { return s.Cancel }))
+	private.POST("/ai/context/reset", m.reset)
+}
+
+func (m *Module) requireEnabled(c *gin.Context) {
+	if m.agent == nil {
+		httpserver.Fail(c, apperr.New(apperr.AIUnavailable, "The assistant is off."))
+		return
+	}
+	c.Next()
+}
+
+// send streams the answer to a question as server-sent events.
+func (m *Module) send(c *gin.Context) {
+	var input struct {
+		ID      uuid.UUID `json:"id"`
+		Content string    `json:"content"`
+	}
+	if !httpserver.Bind(c, &input) {
+		return
+	}
+	if input.ID == uuid.Nil {
+		httpserver.Fail(c, apperr.Invalid("id", "REQUIRED"))
+		return
+	}
+	turn, err := m.agent.Send(c.Request.Context(), httpserver.Actor(c), input.ID, input.Content)
+	if err != nil {
+		httpserver.Fail(c, err)
+		return
+	}
+	httpserver.StartStream(c)
+	events := make(chan agent.Event)
+	go func() {
+		defer close(events)
+		// An error only means this reader left; the answer continues without it.
+		_ = turn.Read(c.Request.Context(), func(event agent.Event) error {
+			select {
+			case events <- event:
+				return nil
+			case <-c.Request.Context().Done():
+				return c.Request.Context().Err()
+			}
+		})
+	}()
+	heartbeat := time.NewTicker(heartbeatInterval)
+	defer heartbeat.Stop()
+	for {
+		var err error
+		select {
+		case <-heartbeat.C:
+			_, err = fmt.Fprint(c.Writer, ": keep-alive\n\n")
+		case event, open := <-events:
+			if !open {
+				return
+			}
+			var payload []byte
+			if payload, err = json.Marshal(event.Data); err == nil {
+				_, err = fmt.Fprintf(c.Writer, "event: %s\ndata: %s\n\n", event.Name, payload)
+			}
+		}
+		if err != nil {
+			_ = c.Error(err)
+			// Keep draining so the reader goroutine can end with the request.
+			for range events {
+			}
+			return
+		}
+		c.Writer.(http.Flusher).Flush()
+	}
+}
+
+func (m *Module) list(c *gin.Context) {
+	request, ok := page.Read(c)
+	if !ok {
+		return
+	}
+	messages, next, err := m.store.List(c.Request.Context(), httpserver.Actor(c), c.Query("q"), request)
+	if err != nil {
+		httpserver.Fail(c, err)
+		return
+	}
+	httpserver.Page(c, gin.H{"items": messages}, next)
+}
+
+func (m *Module) stop(c *gin.Context) {
+	id, ok := httpserver.ID(c)
+	if !ok {
+		return
+	}
+	if err := m.agent.Stop(c.Request.Context(), httpserver.Actor(c), id); err != nil {
+		httpserver.Fail(c, err)
+		return
+	}
+	httpserver.OK(c, gin.H{"id": id})
+}
+
+type decision = func(context.Context, actor.Actor, uuid.UUID) (agent.Outcome, error)
+
+// decide serves confirm and cancel. The agent is looked up per request because it is
+// nil when the module is off.
+func (m *Module) decide(pick func(*agent.Service) decision) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		id, ok := httpserver.ID(c)
+		if !ok {
+			return
+		}
+		outcome, err := pick(m.agent)(c.Request.Context(), httpserver.Actor(c), id)
+		if err != nil {
+			httpserver.Fail(c, err)
+			return
+		}
+		httpserver.Changed(c, outcome, outcome.UndoID)
+	}
+}
+
+func (m *Module) reset(c *gin.Context) {
+	if err := m.store.Reset(c.Request.Context(), httpserver.Actor(c)); err != nil {
+		httpserver.Fail(c, err)
+		return
+	}
+	httpserver.OK(c, gin.H{"reset": true})
+}

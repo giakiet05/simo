@@ -1,0 +1,16 @@
+# How the images are built. Used by CI and by `make up`.
+services:
+  server:
+    build:
+      context: ../apps/server
+      dockerfile: Dockerfile
+
+  web:
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+      args:
+        # Public value, also visible in the page.
+        VITE_GOOGLE_CLIENT_ID: 249729017539-b22m2t1b958l3d24olhp249h3r26bn6a.apps.googleusercontent.com
+    x-ci:
+      watch: ["packages/shared/**"]

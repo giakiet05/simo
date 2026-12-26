@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Sắp xếp danh mục</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}button:focus-visible,a:focus-visible{outline:3px solid currentColor;outline-offset:-3px}.q:active{background:#EDF3F2!important}
+.sx{scrollbar-width:none}.sx::-webkit-scrollbar{display:none}
+</style>
+</helmet>
+<div style="width:390px;height:844px;position:relative;overflow:hidden;box-sizing:border-box;background:#0B6F67;color:#16211F;font-family:'Be Vietnam Pro',sans-serif;font-size:14px;line-height:1.35;font-variant-numeric:tabular-nums"><div style="color:#fff;padding:44px 20px 0"><header style="display:flex;align-items:center;min-height:48px;margin:0 -10px 0 -12px"><a href="QuanLy.dc.html" aria-label="Quay lại" style="border:0;background:transparent;color:inherit;padding:0;width:44px;height:48px;display:flex;align-items:center;justify-content:center;flex:none"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M15 5l-7 7 7 7"></path></svg></a><h1 style="margin:0;flex:1;min-width:0;font-size:17px;font-weight:600">Sắp xếp danh mục</h1></header></div><main style="position:absolute;left:0;right:0;top:104px;bottom:0;background:#fff;border-radius:28px 28px 0 0;padding:18px 20px 0;display:flex;flex-direction:column;gap:16px"><div style="display:flex;background:#F3F6F6;border-radius:16px;padding:2px"><button aria-pressed="{{g0_0.on}}" onclick="{{g0_0.pick}}" style="border:0;background:transparent;color:inherit;padding:0;min-height:44px;font-size:13.5px;font-weight:{{g0_0.w}};color:{{g0_0.fg}};background:{{g0_0.bg}};white-space:nowrap;flex:1;padding:0 4px;border-radius:14px">Chi tiêu</button><button aria-pressed="{{g0_1.on}}" onclick="{{g0_1.pick}}" style="border:0;background:transparent;color:inherit;padding:0;min-height:44px;font-size:13.5px;font-weight:{{g0_1.w}};color:{{g0_1.fg}};background:{{g0_1.bg}};white-space:nowrap;flex:1;padding:0 4px;border-radius:14px">Thu nhập</button></div><div onpointermove="{{move}}" onpointerup="{{drop}}" onpointerleave="{{drop}}" style="background:#F3F6F6;border-radius:24px;padding:6px;user-select:none"><sc-for list="{{rows}}" as="r"><div style="height:60px;box-sizing:border-box;display:flex;align-items:center;gap:12px;padding-left:10px;border-radius:18px;font-size:14px;background:{{r.bg}};box-shadow:{{r.sh}}"><span style="width:40px;height:40px;border-radius:14px;background:{{r.i.c3}};display:flex;align-items:center;justify-content:center;flex:none"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" style="flex:none"><path d="{{r.i.L}}" fill="{{r.i.c2}}"></path><path d="{{r.i.l}}" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" stroke="{{r.i.c2}}"></path><path d="{{r.i.M}}" fill="{{r.i.c1}}"></path><path d="{{r.i.m}}" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" stroke="{{r.i.c1}}"></path><path d="{{r.i.B}}" fill="{{r.i.c3}}"></path><path d="{{r.i.T}}" fill="{{r.i.c2}}"></path><path d="{{r.i.b}}" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" stroke="{{r.i.c3}}"></path></svg></span><span style="flex:1;font-weight:500">{{r.n}}</span><button aria-label="Kéo để đổi chỗ {{r.n}}" onpointerdown="{{r.grab}}" onkeydown="{{r.key}}" style="border:0;background:transparent;color:inherit;padding:0;width:48px;height:48px;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5B6765" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M5 9h14M5 15h14"></path></svg></button></div></sc-for></div></main></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+ICON = {"food": {"M": "M3 11.5h18a9 9 0 0 1-5.5 8.3V21h-7v-1.2A9 9 0 0 1 3 11.5z", "l": "M8 8.5c-1.2-1.5 1.2-2.8 0-4.5M12 8.5c-1.2-1.5 1.2-2.8 0-4.5M16 8.5c-1.2-1.5 1.2-2.8 0-4.5"}, "car": {"L": "M5.5 11.5l1.7-5A2.3 2.3 0 0 1 9.4 5h5.2a2.3 2.3 0 0 1 2.2 1.5l1.7 5z", "M": "M5 10.5h14a2.5 2.5 0 0 1 2.5 2.5v4a1.2 1.2 0 0 1-1.2 1.2H19.5v1a1.3 1.3 0 0 1-1.3 1.3h-.9A1.3 1.3 0 0 1 16 19.2v-1H8v1a1.3 1.3 0 0 1-1.3 1.3h-.9a1.3 1.3 0 0 1-1.3-1.3v-1H3.7A1.2 1.2 0 0 1 2.5 17v-4A2.5 2.5 0 0 1 5 10.5z", "b": "M6.3 14.3h1.4M16.3 14.3h1.4"}, "bag": {"l": "M8.5 9.5V7a3.5 3.5 0 0 1 7 0v2.5", "M": "M6 8.5h12a1.5 1.5 0 0 1 1.5 1.3l.9 8.7a2.3 2.3 0 0 1-2.3 2.5H5.9a2.3 2.3 0 0 1-2.3-2.5l.9-8.7A1.5 1.5 0 0 1 6 8.5z", "b": "M9 13a3 3 0 0 0 6 0"}, "bill": {"L": "M6.5 2.5h11A2 2 0 0 1 19.5 4.5V21.5l-2.5-1.7-2.5 1.7-2.5-1.7-2.5 1.7L7 19.8 4.5 21.5V4.5a2 2 0 0 1 2-2z", "m": "M8.5 8h7M8.5 12h7M8.5 16h3.5"}, "film": {"L": "M3 10h18v7.5a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z", "M": "M6 4h12a3 3 0 0 1 3 3v1.5H3V7a3 3 0 0 1 3-3zM10 12.3v5.9a.6.6 0 0 0 .9.5l4.8-2.9a.6.6 0 0 0 0-1.1l-4.8-2.9a.6.6 0 0 0-.9.5z"}, "house": {"L": "M5 10.5l7-6 7 6V18.5a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 18.5z", "m": "M3 11.5L12 4l9 7.5", "M": "M9.7 21v-4.2a2.3 2.3 0 0 1 4.6 0V21z"}, "heart": {"M": "M12 20.8C5.5 16.3 2.8 13 2.8 9.3A5 5 0 0 1 12 6.7a5 5 0 0 1 9.2 2.6c0 3.7-2.7 7-9.2 11.5z", "b": "M6.5 12.3h2.8l1.5-2.8 2.2 5 1.5-2.2h3"}, "money": {"L": "M4.8 5.5h14.4a2.8 2.8 0 0 1 2.8 2.8v7.4a2.8 2.8 0 0 1-2.8 2.8H4.8A2.8 2.8 0 0 1 2 15.7V8.3a2.8 2.8 0 0 1 2.8-2.8z", "M": "M12 8.7a3.3 3.3 0 1 0 0 6.6 3.3 3.3 0 0 0 0-6.6z", "m": "M5.7 12h.1M18.2 12h.1"}, "gift": {"L": "M4.5 12h15v6.5a2.5 2.5 0 0 1-2.5 2.5H7a2.5 2.5 0 0 1-2.5-2.5z", "m": "M12 7.5C8.5 7.5 7 6.5 7 5S10.5 2.3 12 7.5C13.5 2.3 17 3.5 17 5s-1.5 2.5-5 2.5z", "M": "M4.3 7.5h15.4A1.3 1.3 0 0 1 21 8.8v2.9H3V8.8a1.3 1.3 0 0 1 1.3-1.3zM10.9 11h2.2v10h-2.2z"}};
+TINT = {"food": "#E0531A", "car": "#2469D6", "bag": "#D22F74", "bill": "#0E8294", "film": "#7A45D1", "house": "#3F58C9", "heart": "#1F9254", "money": "#0B7F6F", "gift": "#D22F74"};
+icon(k, c) {
+  const m = c || this.TINT[k], v = [1, 3, 5].map((i) => parseInt(m.slice(i, i + 2), 16)), mix = (p) => '#' + v.map((x) => Math.round(x * p + 255 * (1 - p)).toString(16).padStart(2, '0')).join('');
+  return Object.assign({ L: '', l: '', M: '', m: '', B: '', T: '', b: '', c1: m, c2: mix(0.45), c3: mix(0.15) }, this.ICON[k]);
+}
+state = { g0: 0, drag: 2, lists: [[['food', 'Ăn uống'], ['car', 'Đi lại'], ['bag', 'Mua sắm'], ['bill', 'Hóa đơn'], ['film', 'Giải trí'], ['house', 'Nhà ở'], ['heart', 'Sức khỏe']], [['money', 'Lương'], ['gift', 'Thưởng']]] };
+shift(from, to) {
+  const g = this.state.g0, list = this.state.lists[g].slice();
+  if (to < 0 || to >= list.length || to === from) return false;
+  list.splice(to, 0, list.splice(from, 1)[0]);
+  this.setState({ lists: this.state.lists.map((x, i) => i === g ? list : x) });
+  return true;
+}
+renderVals() {
+  const s = this.state, out = {};
+  for (let i = 0; i < 2; i++) { const on = s.g0 === i; out['g0_' + i] = { on, w: on ? '600' : '500', fg: on ? '#fff' : '#16211F', bg: on ? '#0B6F67' : 'transparent', pick: () => this.setState({ g0: i, drag: -1 }) }; }
+  out.rows = s.lists[s.g0].map(([k, n], i) => ({ n, i: this.icon(k), bg: s.drag === i ? '#fff' : 'transparent', sh: s.drag === i ? '0 8px 22px rgba(22,33,31,.18)' : 'none', grab: () => this.setState({ drag: i }), key: (e) => { const d = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0; if (d) { e.preventDefault(); this.shift(i, i + d); } } }));
+  out.move = (e) => { if (!e.buttons || s.drag < 0) return; const r = e.currentTarget.getBoundingClientRect(), to = Math.floor((e.clientY - r.top - 6) / (r.height - 12) * s.lists[s.g0].length); if (this.shift(s.drag, to)) this.setState({ drag: to }); };
+  out.drop = () => { if (s.drag >= 0) this.setState({ drag: -1 }); };
+  return out;
+}
+}
+</script>
+</body>
+</html>

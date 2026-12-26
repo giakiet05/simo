@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Thống kê, dòng tiền</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}button:focus-visible,a:focus-visible{outline:3px solid currentColor;outline-offset:-3px}.q:active{background:#EDF3F2!important}.sx{scrollbar-width:none}.sx::-webkit-scrollbar{display:none}
+</style>
+</helmet>
+<div style="width:390px;height:844px;position:relative;overflow:hidden;box-sizing:border-box;background:#0B6F67;color:#16211F;font-family:'Be Vietnam Pro',sans-serif;font-size:14px;line-height:1.35;font-variant-numeric:tabular-nums"><div style="color:#fff;padding:44px 20px 0"><h1 style="margin:0;font-size:19px;font-weight:600;min-height:48px;display:flex;align-items:center">Thống kê</h1><div style="display:grid;grid-template-columns:1fr 1fr;background:#07504A;border-radius:18px;padding:4px;margin-top:4px"><a href="TKDong.dc.html" aria-current="page" style="min-height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-weight:600;color:#0B6F67;background:#fff">Dòng tiền</a><a href="TKDanhMuc.dc.html" style="min-height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-weight:500;color:#fff;background:transparent">Danh mục</a></div></div>
+<main style="position:absolute;left:0;right:0;top:170px;bottom:0;background:#fff;border-radius:28px 28px 0 0;padding:16px 20px 0"><section style="background:#F3F6F6;border-radius:24px;padding:16px 16px 14px;margin-top:2px"><div aria-live="polite"><h2 style="margin:0 0 10px;font-size:15px;font-weight:600">{{title}}</h2><div style="display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between"><div style="display:flex;flex-direction:column;gap:2px"><span style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:#5B6765"><span style="width:10px;height:10px;border-radius:3px;background:#188838"></span>Thu nhập</span><span style="font-size:13px;font-weight:500;letter-spacing:-.01em;color:#188838">{{inc}}</span></div><div style="display:flex;flex-direction:column;gap:2px"><span style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:#5B6765"><span style="width:10px;height:10px;border-radius:3px;background:#D9363E"></span>Chi tiêu</span><span style="font-size:13px;font-weight:500;letter-spacing:-.01em;color:#D9363E">{{exp}}</span></div><div style="display:flex;flex-direction:column;gap:2px"><span style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:#5B6765"><span style="width:14px;height:2px;background:#16211F"></span>{{netName}}</span><span style="font-size:13px;font-weight:500;letter-spacing:-.01em;color:{{netC}}">{{net}}</span></div></div></div>
+<div style="position:relative;height:420px;margin-top:22px"><sc-for list="{{grid}}" as="g"><span style="position:absolute;left:0;top:{{g.ly}};font-size:12px;line-height:18px;color:#5B6765">{{g.t}}</span><span style="position:absolute;left:36px;right:0;top:{{g.y}};height:1px;background:{{g.c}}"></span></sc-for>
+<div class="sx" role="group" aria-label="Biểu đồ thu, chi và dòng tiền theo tháng, kéo ngang để xem các tháng trước" tabindex="0" onscroll="{{slide}}" onpointerdown="{{grab}}" onpointermove="{{drag}}" style="cursor:grab;user-select:none;position:absolute;left:36px;right:0;top:-8px;height:418px;overflow-x:auto;overflow-y:hidden;direction:rtl"><div style="position:relative;direction:ltr;width:{{width}};height:418px"><sc-for list="{{months}}" as="m"><button aria-pressed="{{m.on}}" aria-label="{{m.label}}" onclick="{{m.pick}}" style="border:0;background:transparent;color:inherit;padding:0;position:absolute;left:{{m.x}};top:0;width:47px;height:418px;border-radius:14px;background:{{m.bg}}"><span style="position:absolute;left:8px;top:8px;width:31px;height:362px"><span style="position:absolute;left:0;width:14px;top:{{m.it}};height:{{m.ih}};border-radius:4px 4px 0 0;background:#188838"></span><span style="position:absolute;right:0;width:14px;top:{{m.et}};height:{{m.eh}};border-radius:4px 4px 0 0;background:#D9363E"></span></span><span style="position:absolute;left:0;right:0;bottom:22px;font-size:12.5px;font-weight:{{m.w}};color:{{m.fg}}">{{m.m}}</span><span style="position:absolute;left:0;right:0;bottom:6px;font-size:12px;color:#5B6765">{{m.yr}}</span></button></sc-for>
+<svg aria-hidden="true" width="{{width}}" height="362" viewBox="{{vb}}" fill="none" stroke-linejoin="round" stroke-linecap="round" style="position:absolute;left:0;top:8px;pointer-events:none;overflow:visible"><path d="{{line}}" stroke="#fff" stroke-width="6"></path><path d="{{line}}" stroke="#16211F" stroke-width="2.200"></path></svg>
+<sc-for list="{{months}}" as="m"><span aria-hidden="true" style="position:absolute;left:{{m.x}};top:8px;width:47px;pointer-events:none"><span style="position:absolute;left:17.5px;top:{{m.dt}};width:8px;height:8px;border-radius:50%;border:2px solid #fff;background:{{m.dc}}"></span></span></sc-for></div></div></div><div aria-hidden="true" style="height:4px;border-radius:2px;background:#DCE5E4;margin:8px 0 0 36px"><div style="height:4px;border-radius:2px;background:#7FA5A1;width:{{tw}};margin-left:{{tx}}"></div></div></section></main><nav aria-label="Điều hướng chính" style="position:absolute;left:0;right:0;bottom:0;height:88px;box-sizing:border-box;padding:6px 8px 26px;background:#fff;border-top:1px solid #E6E8E9;display:grid;grid-template-columns:repeat(5,1fr);align-items:center"><a href="Home3.dc.html" style="border:0;background:transparent;color:inherit;padding:0;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;font-weight:500;color:#5B6765"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"></path></svg>Tổng quan</a><a href="GiaoDich.dc.html" style="border:0;background:transparent;color:inherit;padding:0;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;font-weight:500;color:#5B6765"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"></path></svg>Giao dịch</a><a href="TroLy.dc.html" aria-label="Trợ lý AI" style="width:60px;height:60px;margin-top:-6px;border-radius:50%;background:#0B6F67;display:flex;align-items:center;justify-content:center;justify-self:center"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="#fff" stroke="#fff" stroke-width="1" stroke-linejoin="round"><path d="M10 4l1.7 5.3L17 11l-5.3 1.7L10 18l-1.7-5.3L3 11l5.3-1.7zM18.5 14.5l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9z"></path></svg></a><a href="QuanLy.dc.html" style="border:0;background:transparent;color:inherit;padding:0;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;font-weight:500;color:#5B6765"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"></path></svg>Quản lý</a><a href="TKDong.dc.html" aria-current="page" style="border:0;background:transparent;color:inherit;padding:0;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;font-weight:700;color:#0B6F67"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M5 20V11M12 20V4M19 20v-6"></path></svg>Thống kê</a></nav></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+state = { sel: 17, pos: 0 };
+f(n) { return String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + 'đ'; }
+renderVals() {
+  const s = this.state;
+  const inc = [32, 32, 32, 32, 32, 36, 35, 35, 35, 35, 35, 35, 35, 35, 38, 35, 35, 35];
+  const exp = [20.5, 21.8, 19.2, 22.6, 23.1, 27.4, 24.2, 41.3, 18.9, 20.1, 22.7, 19.6, 21.2, 23.5, 19.8, 22.1, 20.4, 18.64];
+  const lo = -7, hi = 42, H = 362, W = 47, seen = 282 / (inc.length * W);
+  const y = (v) => (hi - v) / (hi - lo) * H, M = 1000000;
+  const idx = inc.map((_, i) => i), net = (i) => inc[i] - exp[i], mon = (i) => (i + 6) % 12 + 1, yr = (i) => i < 6 ? 2025 : 2026;
+  const n = Math.round(net(s.sel) * M);
+  return {
+    slide: (e) => { const el = e.currentTarget, room = el.scrollWidth - el.clientWidth; this.setState({ pos: room ? Math.min(1, Math.abs(el.scrollLeft) / room) : 0 }); }, grab: () => { this.far = 0; }, drag: (e) => { if (e.buttons === 1) { this.far += Math.abs(e.movementX); e.currentTarget.scrollLeft -= e.movementX; } },
+    tw: seen * 100 + '%', tx: (1 - seen) * (1 - s.pos) * 100 + '%',
+    title: 'Tháng ' + mon(s.sel) + ', ' + yr(s.sel), inc: '+' + this.f(Math.round(inc[s.sel] * M)), exp: '−' + this.f(Math.round(exp[s.sel] * M)), net: this.f(n), netName: n < 0 ? 'Thiếu' : 'Còn dư', netC: n < 0 ? '#D9363E' : '#16211F',
+    grid: [0, 20, 40].map((v) => ({ t: v ? v + ' tr' : '0', y: y(v) + 'px', ly: (y(v) - 9) + 'px', c: v ? '#DCE3E2' : '#93A19F' })),
+    width: idx.length * W + 'px', vb: '0 0 ' + idx.length * W + ' ' + H,
+    line: idx.map((i, k) => (k ? 'L' : 'M') + (k * W + W / 2) + ' ' + y(net(i)).toFixed(1)).join(' '),
+    months: idx.map((i, k) => ({ m: 'T' + mon(i), yr: mon(i) === 1 || i === 0 ? String(yr(i)) : '', x: k * W + 'px', on: s.sel === i, bg: s.sel === i ? '#fff' : 'transparent', w: s.sel === i ? '700' : '400', fg: s.sel === i ? '#16211F' : '#5B6765',
+      it: y(inc[i]) + 'px', ih: y(0) - y(inc[i]) + 'px', et: y(exp[i]) + 'px', eh: y(0) - y(exp[i]) + 'px', dt: y(net(i)) - 6 + 'px', dc: net(i) < 0 ? '#D0430F' : '#16211F',
+      label: 'Tháng ' + mon(i) + '/' + yr(i) + ', thu ' + this.f(Math.round(inc[i] * M)) + ', chi ' + this.f(Math.round(exp[i] * M)) + (net(i) < 0 ? ', thiếu ' : ', còn dư ') + this.f(Math.round(net(i) * M)), pick: () => { if (!(this.far > 6)) this.setState({ sel: i }); } })),
+  };
+}
+}
+</script>
+</body>
+</html>

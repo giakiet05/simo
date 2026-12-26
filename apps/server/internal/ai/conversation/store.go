@@ -1,0 +1,347 @@
+// Package conversation stores the assistant's messages, pending actions and context.
+package conversation
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"simo-online/server/internal/actor"
+	"simo-online/server/internal/apperr"
+	"simo-online/server/internal/calendar"
+	"simo-online/server/internal/fold"
+	"simo-online/server/internal/page"
+	"simo-online/server/internal/postgres"
+)
+
+// Message states.
+const (
+	Running   = "running"
+	Done      = "done"
+	Cancelled = "cancelled"
+	Failed    = "failed"
+)
+
+// Action and card states, besides Done, Cancelled and Failed.
+const (
+	Pending = "pending"
+	Undone  = "undone"
+)
+
+// Card is a stored visual result. ActionID links it to a change or a question.
+type Card struct {
+	Type     string          `json:"type"`
+	Payload  json.RawMessage `json:"payload"`
+	ActionID *uuid.UUID      `json:"action_id,omitempty"`
+	UndoID   *uuid.UUID      `json:"undo_id,omitempty"`
+	Status   string          `json:"status,omitempty"`
+}
+
+// Message is one bubble of the chat.
+type Message struct {
+	ID        uuid.UUID  `json:"id"`
+	Role      string     `json:"role"`
+	ReplyTo   *uuid.UUID `json:"reply_to"`
+	Content   string     `json:"content"`
+	Cards     []Card     `json:"cards"`
+	Status    string     `json:"status"`
+	CreatedAt time.Time  `json:"created_at"`
+}
+
+const messageColumns = `id, role, reply_to, content, cards, status, created_at`
+
+// ToolUse is a compact record of a tool call kept for follow-up questions.
+type ToolUse struct {
+	Tool      string          `json:"tool"`
+	Arguments json.RawMessage `json:"arguments"`
+	Result    string          `json:"result"`
+	ActionID  *uuid.UUID      `json:"action_id,omitempty"`
+	Status    string          `json:"status,omitempty"`
+}
+
+// Turn is one question with its answer.
+type Turn struct {
+	Question string
+	Answer   string
+	Tools    []ToolUse
+}
+
+// Action is a change proposed by the model and decided by the user.
+type Action struct {
+	ID        uuid.UUID
+	Tool      string
+	Arguments json.RawMessage
+}
+
+// Progress is the state of a reply being written.
+type Progress struct {
+	Content string
+	Cards   []Card
+	Tools   []ToolUse
+	Status  string
+	Tokens  int
+}
+
+// Store reads and writes the assistant's tables.
+type Store struct{ pool postgres.Pool }
+
+// NewStore creates the store.
+func NewStore(pool postgres.Pool) *Store { return &Store{pool: pool} }
+
+// Begin saves a question and an empty running reply. When the same question was sent
+// before it returns the existing reply with isNew false.
+func (s *Store) Begin(ctx context.Context, a actor.Actor, id uuid.UUID, content string) (reply Message, isNew bool, err error) {
+	err = postgres.InTx(ctx, s.pool, func(tx pgx.Tx) error {
+		// The lock keeps two devices from starting two turns at once.
+		if _, err := tx.Exec(ctx, `SELECT 1 FROM users WHERE id = $1 FOR NO KEY UPDATE`, a.UserID); err != nil {
+			return fmt.Errorf("lock user: %w", err)
+		}
+		type row struct {
+			UserID  uuid.UUID
+			Role    string
+			Content string
+		}
+		existing, err := postgres.One[row](ctx, tx, `SELECT user_id, role, content FROM ai_messages WHERE id = $1`, id)
+		if err == nil {
+			if existing.UserID != a.UserID || existing.Role != "user" || existing.Content != content {
+				return apperr.New(apperr.IDConflict, "This id is already in use.")
+			}
+			reply, err = postgres.One[Message](ctx, tx, `SELECT `+messageColumns+` FROM ai_messages WHERE reply_to = $1`, id)
+			return err
+		}
+		if !postgres.NotFound(err) {
+			return err
+		}
+		busy, err := postgres.Scalar[bool](ctx, tx, `SELECT EXISTS (SELECT 1 FROM ai_messages WHERE user_id = $1 AND status = 'running')`, a.UserID)
+		if err != nil {
+			return err
+		}
+		if busy {
+			return apperr.New(apperr.AlreadyResponding, "The assistant is still answering.")
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO ai_messages (id, user_id, role, content) VALUES ($1, $2, 'user', $3)`, id, a.UserID, content); err != nil {
+			return fmt.Errorf("store question: %w", err)
+		}
+		isNew = true
+		// One microsecond later, so that sorting by time never puts the answer first.
+		reply, err = postgres.One[Message](ctx, tx, `INSERT INTO ai_messages (id, user_id, role, reply_to, status, created_at)
+			VALUES ($1, $2, 'assistant', $3, 'running', now() + interval '1 microsecond') RETURNING `+messageColumns,
+			uuid.Must(uuid.NewV7()), a.UserID, id)
+		return err
+	})
+	return reply, isNew, err
+}
+
+// Save stores the current state of a reply.
+func (s *Store) Save(ctx context.Context, id uuid.UUID, progress Progress) error {
+	cards, err := json.Marshal(append([]Card{}, progress.Cards...))
+	if err != nil {
+		return fmt.Errorf("encode cards: %w", err)
+	}
+	tools, err := json.Marshal(append([]ToolUse{}, progress.Tools...))
+	if err != nil {
+		return fmt.Errorf("encode tool summary: %w", err)
+	}
+	if _, err := s.pool.Exec(ctx, `UPDATE ai_messages SET content = $2, cards = $3, tool_summary = $4, status = $5, tokens = $6 WHERE id = $1`,
+		id, progress.Content, cards, tools, progress.Status, progress.Tokens); err != nil {
+		return fmt.Errorf("save reply: %w", err)
+	}
+	return nil
+}
+
+// Recover marks replies that were running when the server stopped.
+func (s *Store) Recover(ctx context.Context) error {
+	if _, err := s.pool.Exec(ctx, `UPDATE ai_messages SET status = 'failed' WHERE status = 'running'`); err != nil {
+		return fmt.Errorf("recover replies: %w", err)
+	}
+	return nil
+}
+
+// Turns returns the latest exchanges after the last "start over", oldest first.
+func (s *Store) Turns(ctx context.Context, a actor.Actor, before uuid.UUID, limit int) ([]Turn, error) {
+	type row struct {
+		Question    string
+		Answer      string
+		ToolSummary []ToolUse
+	}
+	rows, err := postgres.All[row](ctx, s.pool, `SELECT q.content AS question, r.content AS answer, r.tool_summary
+		FROM ai_messages r JOIN ai_messages q ON q.id = r.reply_to
+		WHERE r.user_id = $1 AND r.id <> $2 AND q.created_at > COALESCE((SELECT started_at FROM ai_contexts WHERE user_id = $1), '-infinity')
+		ORDER BY r.created_at DESC LIMIT $3`, a.UserID, before, limit)
+	if err != nil {
+		return nil, err
+	}
+	var ids []uuid.UUID
+	for _, item := range rows {
+		for _, use := range item.ToolSummary {
+			if use.ActionID != nil {
+				ids = append(ids, *use.ActionID)
+			}
+		}
+	}
+	states, err := s.actionStates(ctx, a.UserID, ids)
+	if err != nil {
+		return nil, err
+	}
+	slices.Reverse(rows)
+	turns := make([]Turn, len(rows))
+	for index, item := range rows {
+		for position, use := range item.ToolSummary {
+			if use.ActionID != nil {
+				item.ToolSummary[position].Status = states[*use.ActionID].Status
+			}
+		}
+		turns[index] = Turn{Question: item.Question, Answer: item.Answer, Tools: item.ToolSummary}
+	}
+	return turns, nil
+}
+
+// state is what became of an action.
+type state struct {
+	ID     uuid.UUID
+	Status string
+	UndoID *uuid.UUID
+}
+
+// actionStates reads actions, treating a change the user undid as undone.
+func (s *Store) actionStates(ctx context.Context, userID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]state, error) {
+	states := map[uuid.UUID]state{}
+	if len(ids) == 0 {
+		return states, nil
+	}
+	rows, err := postgres.All[state](ctx, s.pool, `SELECT x.id, CASE WHEN c.undone_at IS NOT NULL THEN 'undone' ELSE x.status END AS status,
+		CASE WHEN c.undone_at IS NULL THEN c.id END AS undo_id
+		FROM ai_actions x LEFT JOIN change_sets c ON c.id = x.change_set_id WHERE x.user_id = $1 AND x.id = ANY($2)`, userID, ids)
+	for _, item := range rows {
+		states[item.ID] = item
+	}
+	return states, err
+}
+
+// refresh updates the status and undo link of every card.
+func (s *Store) refresh(ctx context.Context, userID uuid.UUID, messages []Message) error {
+	var ids []uuid.UUID
+	for _, message := range messages {
+		for _, card := range message.Cards {
+			if card.ActionID != nil {
+				ids = append(ids, *card.ActionID)
+			}
+		}
+	}
+	states, err := s.actionStates(ctx, userID, ids)
+	if err != nil {
+		return err
+	}
+	for _, message := range messages {
+		for index, card := range message.Cards {
+			if card.ActionID != nil {
+				current := states[*card.ActionID]
+				message.Cards[index].Status, message.Cards[index].UndoID = current.Status, current.UndoID
+			}
+		}
+	}
+	return nil
+}
+
+// Get returns one message with fresh card states.
+func (s *Store) Get(ctx context.Context, a actor.Actor, id uuid.UUID) (Message, error) {
+	message, err := postgres.One[Message](ctx, s.pool, `SELECT `+messageColumns+` FROM ai_messages WHERE user_id = $1 AND id = $2`, a.UserID, id)
+	if postgres.NotFound(err) {
+		return message, apperr.Missing("The message")
+	}
+	if err != nil {
+		return message, err
+	}
+	return message, s.refresh(ctx, a.UserID, []Message{message})
+}
+
+// position is the sort key of the last message on a page.
+type position struct {
+	At time.Time `json:"at"`
+	ID uuid.UUID `json:"id"`
+}
+
+var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+
+// List returns messages, newest first, optionally only those containing a text.
+func (s *Store) List(ctx context.Context, a actor.Actor, query string, request page.Request) ([]Message, string, error) {
+	var at, id any
+	if request.Cursor != "" {
+		var last position
+		if err := page.Decode(request.Cursor, &last); err != nil {
+			return nil, "", err
+		}
+		at, id = last.At, last.ID
+	}
+	pattern := "%" + likeEscaper.Replace(fold.String(strings.TrimSpace(query))) + "%"
+	messages, err := postgres.All[Message](ctx, s.pool, `SELECT `+messageColumns+` FROM ai_messages
+		WHERE user_id = $1 AND ($2 = '%%' OR unaccent(lower(content)) LIKE $2)
+		  AND ($3::timestamptz IS NULL OR (created_at, id) < ($3, $4::uuid))
+		ORDER BY created_at DESC, id DESC LIMIT $5`, a.UserID, pattern, at, id, request.Limit+1)
+	if err != nil {
+		return nil, "", err
+	}
+	next := ""
+	if len(messages) > request.Limit {
+		messages = messages[:request.Limit]
+		last := messages[len(messages)-1]
+		if next, err = page.Encode(position{last.CreatedAt, last.ID}); err != nil {
+			return nil, "", err
+		}
+	}
+	return messages, next, s.refresh(ctx, a.UserID, messages)
+}
+
+// Reset makes the model forget everything said before now. The messages stay.
+func (s *Store) Reset(ctx context.Context, a actor.Actor) error {
+	if _, err := s.pool.Exec(ctx, `INSERT INTO ai_contexts (user_id, started_at) VALUES ($1, now())
+		ON CONFLICT (user_id) DO UPDATE SET started_at = now()`, a.UserID); err != nil {
+		return fmt.Errorf("reset context: %w", err)
+	}
+	return nil
+}
+
+// TokensSince sums model usage from a day on the user's calendar.
+func (s *Store) TokensSince(ctx context.Context, a actor.Actor, day calendar.Date) (int, error) {
+	start := time.Date(day.Year(), day.Time().Month(), day.Day(), 0, 0, 0, 0, a.Location)
+	return postgres.Scalar[int](ctx, s.pool, `SELECT COALESCE(sum(tokens), 0) FROM ai_messages WHERE user_id = $1 AND created_at >= $2`, a.UserID, start)
+}
+
+// AddAction records a finished change, or a proposal when changeSet is nil and status
+// is Pending.
+func (s *Store) AddAction(ctx context.Context, a actor.Actor, messageID uuid.UUID, tool string, arguments json.RawMessage, status string, changeSet *uuid.UUID) (uuid.UUID, error) {
+	return postgres.Scalar[uuid.UUID](ctx, s.pool, `INSERT INTO ai_actions (user_id, message_id, tool, arguments, status, change_set_id)
+		VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`, a.UserID, messageID, tool, []byte(arguments), status, changeSet)
+}
+
+// Decide moves a pending action to a new state. Only one caller can succeed, so a
+// double tap never runs a change twice.
+func (s *Store) Decide(ctx context.Context, a actor.Actor, id uuid.UUID, status string) (Action, error) {
+	action, err := postgres.One[Action](ctx, s.pool, `UPDATE ai_actions SET status = $3, updated_at = now()
+		WHERE user_id = $1 AND id = $2 AND status = 'pending' RETURNING id, tool, arguments`, a.UserID, id, status)
+	if !postgres.NotFound(err) {
+		return action, err
+	}
+	exists, err := postgres.Scalar[bool](ctx, s.pool, `SELECT EXISTS (SELECT 1 FROM ai_actions WHERE user_id = $1 AND id = $2)`, a.UserID, id)
+	if err != nil {
+		return action, err
+	}
+	if !exists {
+		return action, apperr.Missing("The action")
+	}
+	return action, apperr.New(apperr.ActionNotPending, "This action was already decided.")
+}
+
+// Settle records the outcome of a confirmed action.
+func (s *Store) Settle(ctx context.Context, id uuid.UUID, status string, changeSet *uuid.UUID) error {
+	if _, err := s.pool.Exec(ctx, `UPDATE ai_actions SET status = $2, change_set_id = $3, updated_at = now() WHERE id = $1`, id, status, changeSet); err != nil {
+		return fmt.Errorf("settle action: %w", err)
+	}
+	return nil
+}

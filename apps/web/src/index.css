@@ -1,0 +1,98 @@
+@import 'tailwindcss';
+@import '@fontsource/be-vietnam-pro/vietnamese-400.css';
+@import '@fontsource/be-vietnam-pro/vietnamese-500.css';
+@import '@fontsource/be-vietnam-pro/vietnamese-600.css';
+@import '@fontsource/be-vietnam-pro/latin-400.css';
+@import '@fontsource/be-vietnam-pro/latin-500.css';
+@import '@fontsource/be-vietnam-pro/latin-600.css';
+
+@theme {
+  --font-sans: 'Be Vietnam Pro', system-ui, sans-serif;
+  --color-brand: #0b6f67;
+  --color-brand-dark: #07524c;
+  --color-soft: #ddebe9;
+  --color-ink: #16211f;
+  --color-muted: #5b6765;
+  --color-card: #f3f6f6;
+  --color-line: #e3e9e8;
+  --color-track: #cadedb;
+  --color-rail: #d5e1df;
+  --color-limit: #4f9a92;
+  --color-near: #e8a90c;
+  --color-near-ink: #8a6100;
+  --color-over: #d0430f;
+  --color-warn: #a83a0c;
+  --color-danger-soft: #fbeae3;
+  --color-error: #c4281c;
+  --color-expense: #d9363e;
+  --color-income: #188838;
+  /* Amounts on a tinted background. */
+  --color-loss-ink: #c2262f;
+  --color-gain-ink: #0e772c;
+  --color-loss-soft: #fbe8e9;
+  --color-gain-soft: #e3f2e7;
+  --color-year: #daeae7;
+  --color-month: #edf5f4;
+  --color-bar: #a6cbc6;
+  --color-accent: #ffc94d;
+  --color-mint: #8fe0d6;
+}
+
+@layer base {
+  html {
+    color: var(--color-ink);
+    font-size: 16px;
+    overflow-y: scroll;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    font-size: 15px;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+  }
+  button,
+  select,
+  label:has(input[type='checkbox']) {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: default;
+  }
+  :where(button, a, input, select, textarea, [tabindex]):focus-visible {
+    outline: 3px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+  dialog::backdrop {
+    background: rgb(10 30 28 / 0.45);
+  }
+}
+
+@layer utilities {
+  .shimmer {
+    animation: shimmer 1.4s ease-in-out infinite;
+  }
+  @keyframes shimmer {
+    50% {
+      opacity: 0.45;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* The whole date field opens the calendar; the visible icon is drawn by the page. */
+.date::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  opacity: 0;
+  cursor: pointer;
+}

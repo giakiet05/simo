@@ -1,0 +1,325 @@
+import 'package:flutter/material.dart' hide FormState;
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/changes.dart';
+import '../../core/data.dart';
+import '../../core/days.dart';
+import '../../core/ids.dart';
+import '../../core/l10n.dart';
+import '../../core/models.dart';
+import '../../core/session.dart';
+import '../../ui/charts.dart';
+import '../../ui/controls.dart';
+import '../../ui/glyph.dart';
+import '../../ui/layout.dart';
+import '../../ui/line_icon.dart';
+import '../../ui/pickers.dart';
+import '../../ui/theme.dart';
+import '../assistant/assistant_page.dart';
+import '../categories/category_pages.dart';
+import '../manage/quick_entries_page.dart';
+import '../settings/settings_page.dart';
+import '../shell/tabs.dart';
+import '../transactions/transaction_form.dart';
+import '../transactions/transaction_rows.dart';
+import '../wallets/wallet_form.dart';
+import '../wallets/wallets_page.dart';
+
+/// Whether amounts on the first screen are masked. Remembered on this phone.
+class HideAmounts extends Notifier<bool> {
+  static const _key = 'hide_amounts';
+
+  @override
+  bool build() => ref.watch(prefsProvider).getBool(_key) ?? false;
+
+  /// Shows or masks the amounts.
+  void toggle() {
+    state = !state;
+    ref.read(prefsProvider).setBool(_key, state);
+  }
+}
+
+/// Provides whether amounts are masked.
+final hideAmountsProvider = NotifierProvider<HideAmounts, bool>(HideAmounts.new);
+
+/// The first screen: total assets, quick entries, charts and the latest activity.
+class OverviewPage extends ConsumerStatefulWidget {
+  /// Creates the screen.
+  const OverviewPage({super.key});
+
+  @override
+  ConsumerState<OverviewPage> createState() => _OverviewPageState();
+}
+
+class _OverviewPageState extends ConsumerState<OverviewPage> {
+  /// Null means the current month, which moves on by itself.
+  String? _month;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = ref.watch(l10nProvider);
+    final hidden = ref.watch(hideAmountsProvider);
+    final month = _month ?? monthOf(l.today);
+    final overview = ref.overview(month);
+    final profile = ref.profile.value;
+    final steps = profile?.onboarding;
+    final starting = steps != null && !(steps.hasWallet && steps.hasTransaction);
+    void pick(String month) => setState(() => _month = month == monthOf(l.today) ? null : month);
+    return SheetPage(
+      titleBar: SizedBox(
+        height: 56,
+        child: Row(
+          children: [
+            const Logo(),
+            const SizedBox(width: 10),
+            MonthButton(value: month, onChanged: pick),
+            const Spacer(),
+            IconAction(
+              hidden ? LineIcon.eyeOff : LineIcon.eye,
+              label: l.t(hidden ? 'home.show' : 'home.hide'),
+              onPressed: ref.read(hideAmountsProvider.notifier).toggle,
+            ),
+            Semantics(
+              button: true,
+              label: l.t('nav.settings'),
+              excludeSemantics: true,
+              child: InkResponse(
+                radius: 26,
+                onTap: () => openPage<void>(context, const SettingsPage()),
+                child: Padding(padding: const EdgeInsets.all(5), child: Avatar(profile?.displayName ?? '')),
+              ),
+            ),
+          ],
+        ),
+      ),
+      header: _Assets(overview.value, hidden: hidden),
+      leave: Leave.none,
+      floating: const AddButton(),
+      children: [
+        Load(
+          overview,
+          heights: const [96, 340, 190],
+          builder: (data) => starting ? _FirstSteps(steps) : _Content(data, hidden: hidden, month: month),
+        ),
+      ],
+    );
+  }
+}
+
+/// The first letter of the user's name in a white circle.
+class Avatar extends StatelessWidget {
+  /// Creates the circle.
+  const Avatar(this.name, {this.size = 34, super.key});
+
+  /// The user's name.
+  final String name;
+
+  /// Diameter.
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    alignment: Alignment.center,
+    decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white),
+    child: Text(
+      name.isEmpty ? '' : name.characters.first.toUpperCase(),
+      style: TextStyle(fontSize: size * 0.42, fontWeight: FontWeight.w600, color: Palette.brand),
+    ),
+  );
+}
+
+/// Everything the user owns now. Tapping opens the wallets.
+class _Assets extends ConsumerWidget {
+  const _Assets(this.data, {required this.hidden});
+
+  final Overview? data;
+  final bool hidden;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = ref.watch(l10nProvider);
+    final label = l.t('wallet.total');
+    void open() => openPage<void>(context, const WalletsPage());
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: switch (data) {
+        // The size of the number is kept, so nothing jumps when it arrives.
+        null => Opacity(opacity: 0.4, child: HeaderFigure(label, '–', opens: true, onTap: open)),
+        final data => HeaderFigure(label, hidden ? hiddenAmount : l.money(data.totalAssets), opens: true, onTap: open),
+      },
+    );
+  }
+}
+
+class _Content extends ConsumerWidget {
+  const _Content(this.data, {required this.hidden, required this.month});
+
+  final Overview data;
+  final bool hidden;
+  final String month;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = ref.watch(l10nProvider);
+    final tabs = ref.read(tabProvider.notifier);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _QuickEntries(data.quickEntries, hidden: hidden),
+        const SizedBox(height: 10),
+        SectionTitle(l.t('home.byCategory'), onTap: () => tabs.showStats(StatsView.categories)),
+        CardBox(
+          children: [
+            if (data.categories.isEmpty)
+              Empty(l.t('home.noSpending'))
+            else
+              CategoryBars([
+                for (final item in data.categories) barOf(item),
+              ], onPick: (id) => openPage<void>(context, CategoryPage(id, month: month))),
+          ],
+        ),
+        const SizedBox(height: 10),
+        SectionTitle(l.t('home.byMonth'), onTap: () => tabs.showStats(StatsView.flow)),
+        CardBox(
+          padding: const EdgeInsets.fromLTRB(10, 14, 10, 10),
+          children: [MonthBars(items: data.expenseByMonth, selected: month, hidden: hidden)],
+        ),
+        if (data.recentTransactions.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          SectionTitle(l.t('home.recent'), onTap: () => tabs.show(AppTab.transactions)),
+          for (final item in data.recentTransactions.take(5)) TransactionRow(item, dated: true, hidden: hidden),
+        ],
+      ],
+    );
+  }
+}
+
+/// Up to five entries that are recorded with one tap. The title opens the screen that changes them.
+class _QuickEntries extends ConsumerStatefulWidget {
+  const _QuickEntries(this.entries, {required this.hidden});
+
+  final List<QuickEntry> entries;
+  final bool hidden;
+
+  @override
+  ConsumerState<_QuickEntries> createState() => _QuickEntriesState();
+}
+
+class _QuickEntriesState extends ConsumerState<_QuickEntries> {
+  bool _busy = false;
+
+  Future<void> _record(QuickEntry entry, L10n l) async {
+    // A second tap while saving would record the expense twice.
+    if (_busy) return;
+    setState(() => _busy = true);
+    HapticFeedback.lightImpact();
+    await ref
+        .read(changesProvider)
+        .run(
+          (api) => api.post('/quick-entries/${entry.id}/record', {'transaction_id': newId()}),
+          done: (_) => l.t('tx.savedIn', {'amount': l.money(entry.amount), 'category': entry.name}),
+        );
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = ref.watch(l10nProvider);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionTitle(l.t('home.quick'), onTap: () => openPage<void>(context, const QuickEntriesPage())),
+        if (widget.entries.isEmpty)
+          MainButton(
+            l.t('settings.quickAdd'),
+            icon: LineIcon.plus,
+            kind: ButtonKind.soft,
+            height: 48,
+            onPressed: () => openPage<void>(context, const QuickEntryForm()),
+          )
+        else
+          QuickGrid(widget.entries, hidden: widget.hidden, onTap: _busy ? null : (entry) => _record(entry, l)),
+      ],
+    );
+  }
+}
+
+/// Two steps that make the app useful for a new account.
+class _FirstSteps extends ConsumerWidget {
+  const _FirstSteps(this.steps);
+
+  final Onboarding steps;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = ref.watch(l10nProvider);
+    final items = [
+      ('home.stepWallet', steps.hasWallet, () => openPage<void>(context, const WalletForm(starter: true))),
+      ('home.stepFirst', false, steps.hasWallet ? () => openPage<void>(context, const AddTransactionPage()) : null),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionTitle(l.t('home.start')),
+        CardBox(
+          children: [
+            for (final (index, (key, done, open)) in items.indexed)
+              InkWell(
+                onTap: done ? null : open,
+                child: SizedBox(
+                  height: 62,
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(shape: BoxShape.circle, color: done ? Palette.brand : Palette.soft),
+                        child: done
+                            ? const Line(LineIcon.check, size: 20, color: Colors.white, width: 2.6)
+                            : Text('${index + 1}', style: Styles.strong.copyWith(color: Palette.brand)),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(l.t(key), style: Styles.body.copyWith(color: done || open == null ? Palette.muted : null)),
+                      ),
+                      if (!done && open != null) const Line(LineIcon.chevronRight, size: 19, color: Palette.muted),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Material(
+          color: Palette.soft,
+          borderRadius: BorderRadius.circular(24),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => openPage<void>(context, const AssistantPage()),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(shape: BoxShape.circle, color: Palette.brand),
+                    child: const Line(LineIcon.sparkles, color: Colors.white, size: 21),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(l.t('home.orAssistant'), style: Styles.body)),
+                  const Line(LineIcon.chevronRight, size: 19, color: Palette.muted),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

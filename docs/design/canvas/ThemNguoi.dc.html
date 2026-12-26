@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Sổ nợ, đang thêm người</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}button:focus-visible,a:focus-visible{outline:3px solid currentColor;outline-offset:-3px}.q:active{background:#EDF3F2!important}
+</style>
+</helmet>
+<div style="width:390px;height:844px;position:relative;overflow:hidden;box-sizing:border-box;background:#0B6F67;color:#16211F;font-family:'Be Vietnam Pro',sans-serif;font-size:14px;line-height:1.35;font-variant-numeric:tabular-nums"><div style="color:#fff;padding:44px 20px 0"><header style="display:flex;align-items:center;min-height:48px;margin:0 -10px 0 -12px"><a href="QuanLy.dc.html" aria-label="Quay lại"  style="border:0;background:transparent;color:inherit;padding:0;width:44px;height:48px;display:flex;align-items:center;justify-content:center;flex:none"><svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M15 5l-7 7 7 7"></path></svg></a><h1 style="margin:0;flex:1;min-width:0;font-size:17px;font-weight:600">Sổ nợ</h1><button aria-label="Thêm người" onclick="{{show}}" style="border:0;background:transparent;color:inherit;padding:0;width:44px;height:48px;display:flex;align-items:center;justify-content:center;flex:none"><svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 5v14M5 12h14"></path></svg></button></header><div style="display:grid;grid-template-columns:1fr 1fr;margin-top:10px"><div><div style="font-size:13.5px">Cần thu</div><div style="font-size:20px;font-weight:600;letter-spacing:-.01em">{{they}}</div></div><div><div style="font-size:13.5px">Cần trả</div><div style="font-size:20px;font-weight:600;letter-spacing:-.01em">{{me}}</div></div></div></div><main style="position:absolute;left:0;right:0;top:176px;bottom:0;background:#fff;border-radius:28px 28px 0 0;padding:18px 20px 0;display:flex;flex-direction:column;gap:16px"><div style="background:#F3F6F6;border-radius:24px;padding:4px 16px"><sc-for list="{{people}}" as="p"><a href="SoNoChiTiet.dc.html"  style="border:0;background:transparent;color:inherit;padding:0;width:100%;min-height:72px;display:flex;align-items:center;gap:14px;text-align:left"><span style="width:46px;height:46px;border-radius:50%;background:{{p.bg}};color:{{p.fg}};display:flex;align-items:center;justify-content:center;font-weight:700;flex:none">{{p.i}}</span><span style="flex:1;min-width:0;font-size:15px;font-weight:500">{{p.n}}</span><span style="display:flex;flex-direction:column;align-items:flex-end;line-height:1.4"><span style="font-size:15px;font-weight:600;color:{{p.c}}">{{p.a}}</span><span style="font-size:12.5px;color:#5B6765">{{p.s}}</span></span></a></sc-for></div></main><sc-if value="{{open}}"><div style="position:absolute;inset:0;background:rgba(10,30,28,.45);display:flex;align-items:flex-end"><section role="dialog" aria-label="Thêm người" style="width:100%;box-sizing:border-box;background:#fff;border-radius:28px 28px 0 0;padding:14px 20px 28px"><div style="display:flex;align-items:center;min-height:48px;margin-right:-10px"><h2 style="margin:0;flex:1;font-size:17px;font-weight:600">Thêm người</h2><button aria-label="Đóng" onclick="{{shut}}" style="border:0;background:transparent;color:inherit;padding:0;width:44px;height:48px;display:flex;align-items:center;justify-content:center;flex:none"><svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="#16211F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div><label style="display:flex;flex-direction:column;gap:6px;font-size:13.5px;color:#5B6765">Tên<input value="{{draft}}" placeholder="Ví dụ: Anh Nam" oninput="{{type}}" style="height:52px;box-sizing:border-box;width:100%;border:0;border-radius:18px;background:#F3F6F6;padding:0 16px;font-size:15px;font-weight:500;color:#16211F"></label><div style="display:flex;gap:10px;margin-top:14px"><button onclick="{{add}}" style="border:0;background:transparent;color:inherit;padding:0;flex:1;min-height:52px;border-radius:18px;font-size:15px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;background:#0B6F67;color:#fff">Lưu</button></div></section></div></sc-if></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+state = { open: true, draft: '', people: [["Anh Nam", 2000000, "#E4E6E8", "#444E56"], ["VPBank", -12000000, "#D9E4F0", "#164479"], ["Lê Hoàng", 3000000, "#DCE9EB", "#225A65"], ["Trần Thị B", -5000000, "#E8E1F3", "#553A84"]] };
+f(n) { return String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + 'đ'; }
+renderVals() {
+  const s = this.state, sum = (k) => s.people.reduce((a, p) => a + (p[1] * k > 0 ? p[1] : 0), 0), name = s.draft.trim();
+  return {
+    they: this.f(sum(1)), me: this.f(sum(-1)), open: s.open, draft: s.draft, type: (e) => this.setState({ draft: e.target.value }), show: () => this.setState({ open: true }), shut: () => this.setState({ open: false, draft: '' }),
+    add: () => { if (name) this.setState({ people: [[name, 0, '#E4E7E9', '#444E56']].concat(s.people), open: false, draft: '' }); },
+    people: s.people.map((p) => ({ n: p[0], i: p[0].split(' ').pop()[0].toUpperCase(), bg: p[2], fg: p[3], a: this.f(p[1]), c: p[1] > 0 ? '#188838' : p[1] < 0 ? '#D9363E' : '#5B6765', s: p[1] > 0 ? 'Cần thu' : p[1] < 0 ? 'Cần trả' : 'Chưa có khoản nào' })),
+  };
+}
+}
+</script>
+</body>
+</html>

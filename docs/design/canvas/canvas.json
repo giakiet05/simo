@@ -1,0 +1,951 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-24T16:00:00Z"
+ },
+ "title": "Simo giao diện mới",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "BieuTuong.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 700,
+   "title": "Biểu tượng app",
+   "radius": 36
+  },
+  "Home3.dc.html": {
+   "x": 0,
+   "y": 1120,
+   "w": 390,
+   "h": 1580,
+   "title": "Tổng quan",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "GiaoDich.dc.html": {
+   "x": 470,
+   "y": 1120,
+   "w": 390,
+   "h": 1640,
+   "title": "Giao dịch",
+   "radius": 36
+  },
+  "GiaoDichNam.dc.html": {
+   "x": 940,
+   "y": 1120,
+   "w": 390,
+   "h": 844,
+   "title": "Giao dịch, cuộn qua năm cũ",
+   "radius": 36
+  },
+  "GiaoDichLoc.dc.html": {
+   "x": 1410,
+   "y": 1120,
+   "w": 390,
+   "h": 844,
+   "title": "Giao dịch, đang lọc",
+   "radius": 36
+  },
+  "BoLoc.dc.html": {
+   "x": 1880,
+   "y": 1120,
+   "w": 390,
+   "h": 1078,
+   "title": "Bộ lọc",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "ChiTiet.dc.html": {
+   "x": 2350,
+   "y": 1120,
+   "w": 390,
+   "h": 844,
+   "title": "Chi tiết giao dịch",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "Them.dc.html": {
+   "x": 2820,
+   "y": 1120,
+   "w": 390,
+   "h": 844,
+   "title": "Thêm giao dịch",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "TroLyTrong.dc.html": {
+   "x": 0,
+   "y": 3180,
+   "w": 390,
+   "h": 844,
+   "title": "Lúc mới mở",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "TroLy.dc.html": {
+   "x": 470,
+   "y": 3180,
+   "w": 390,
+   "h": 880,
+   "title": "Trò chuyện",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "AIGhi.dc.html": {
+   "x": 940,
+   "y": 3180,
+   "w": 390,
+   "h": 1006,
+   "title": "Ghi, sửa, chuyển tiền",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "AISo.dc.html": {
+   "x": 1410,
+   "y": 3180,
+   "w": 390,
+   "h": 976,
+   "title": "Sổ nợ, mục tiêu, định kỳ",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "AIXem.dc.html": {
+   "x": 1880,
+   "y": 3180,
+   "w": 390,
+   "h": 1236,
+   "title": "Xem số liệu",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "AIXem2.dc.html": {
+   "x": 2350,
+   "y": 3180,
+   "w": 390,
+   "h": 1192,
+   "title": "Xem nợ, mục tiêu, sắp tới",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "AIPhanTich.dc.html": {
+   "x": 2820,
+   "y": 3180,
+   "w": 390,
+   "h": 1420,
+   "title": "So sánh, dự báo",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "AIThu.dc.html": {
+   "x": 3290,
+   "y": 3180,
+   "w": 390,
+   "h": 1256,
+   "title": "Thử giả định, tính toán",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "AIDeY.dc.html": {
+   "x": 3760,
+   "y": 3180,
+   "w": 390,
+   "h": 1226,
+   "title": "Điều đáng để ý",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "AIHoi.dc.html": {
+   "x": 4230,
+   "y": 3180,
+   "w": 390,
+   "h": 1380,
+   "title": "Xác nhận và hỏi lại",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "AIDang.dc.html": {
+   "x": 4700,
+   "y": 3180,
+   "w": 390,
+   "h": 880,
+   "title": "Đang làm và lỗi",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "AINoi.dc.html": {
+   "x": 5170,
+   "y": 3180,
+   "w": 390,
+   "h": 844,
+   "title": "Đang nghe",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "AIMang.dc.html": {
+   "x": 5640,
+   "y": 3180,
+   "w": 390,
+   "h": 844,
+   "title": "Mất mạng",
+   "radius": 36
+  },
+  "TKDong.dc.html": {
+   "x": 0,
+   "y": 5020,
+   "w": 390,
+   "h": 844,
+   "title": "Dòng tiền",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "TKDanhMuc.dc.html": {
+   "x": 470,
+   "y": 5020,
+   "w": 390,
+   "h": 1310,
+   "title": "Danh mục",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "QuanLy.dc.html": {
+   "x": 0,
+   "y": 6750,
+   "w": 390,
+   "h": 1490,
+   "title": "Quản lý",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "Vi.dc.html": {
+   "x": 470,
+   "y": 6750,
+   "w": 390,
+   "h": 844,
+   "title": "Ví",
+   "radius": 36
+  },
+  "ViChiTiet.dc.html": {
+   "x": 940,
+   "y": 6750,
+   "w": 390,
+   "h": 960,
+   "title": "Chi tiết ví",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "ChuyenVi.dc.html": {
+   "x": 1410,
+   "y": 6750,
+   "w": 390,
+   "h": 844,
+   "title": "Chuyển tiền",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "DieuChinhVi.dc.html": {
+   "x": 1880,
+   "y": 6750,
+   "w": 390,
+   "h": 844,
+   "title": "Điều chỉnh số dư",
+   "radius": 36
+  },
+  "FormVi.dc.html": {
+   "x": 2350,
+   "y": 6750,
+   "w": 390,
+   "h": 844,
+   "title": "Thêm ví",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "SuaVi.dc.html": {
+   "x": 2820,
+   "y": 6750,
+   "w": 390,
+   "h": 844,
+   "title": "Sửa ví",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "DanhMucChiTiet.dc.html": {
+   "x": 3290,
+   "y": 6750,
+   "w": 390,
+   "h": 844,
+   "title": "Chi tiết danh mục",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "FormDanhMuc.dc.html": {
+   "x": 3760,
+   "y": 6750,
+   "w": 390,
+   "h": 844,
+   "title": "Thêm danh mục",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "SuaDanhMuc.dc.html": {
+   "x": 4230,
+   "y": 6750,
+   "w": 390,
+   "h": 844,
+   "title": "Sửa danh mục",
+   "radius": 36
+  },
+  "MucTieu.dc.html": {
+   "x": 0,
+   "y": 8660,
+   "w": 390,
+   "h": 844,
+   "title": "Mục tiêu",
+   "radius": 36
+  },
+  "MucTieuChiTiet.dc.html": {
+   "x": 470,
+   "y": 8660,
+   "w": 390,
+   "h": 844,
+   "title": "Chi tiết mục tiêu",
+   "radius": 36
+  },
+  "NapTien.dc.html": {
+   "x": 940,
+   "y": 8660,
+   "w": 390,
+   "h": 844,
+   "title": "Nạp và rút",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "FormMucTieu.dc.html": {
+   "x": 1410,
+   "y": 8660,
+   "w": 390,
+   "h": 844,
+   "title": "Thêm mục tiêu",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "DinhKy.dc.html": {
+   "x": 1880,
+   "y": 8660,
+   "w": 390,
+   "h": 1240,
+   "title": "Định kỳ",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "TaoDinhKy.dc.html": {
+   "x": 2350,
+   "y": 8660,
+   "w": 390,
+   "h": 1070,
+   "title": "Khoản định kỳ, theo tháng",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "TaoDinhKyNgay.dc.html": {
+   "x": 2820,
+   "y": 8660,
+   "w": 390,
+   "h": 1070,
+   "title": "Khoản định kỳ, theo ngày",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "SoNo.dc.html": {
+   "x": 0,
+   "y": 10320,
+   "w": 390,
+   "h": 844,
+   "title": "Sổ nợ",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "ThemNguoi.dc.html": {
+   "x": 470,
+   "y": 10320,
+   "w": 390,
+   "h": 844,
+   "title": "Sổ nợ, đang thêm người",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "SoNoChiTiet.dc.html": {
+   "x": 940,
+   "y": 10320,
+   "w": 390,
+   "h": 844,
+   "title": "Chi tiết một người",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "GhiNo.dc.html": {
+   "x": 1410,
+   "y": 10320,
+   "w": 390,
+   "h": 844,
+   "title": "Chi tiết, đang ghi tiền",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "CaiDat.dc.html": {
+   "x": 0,
+   "y": 11584,
+   "w": 390,
+   "h": 844,
+   "title": "Cài đặt",
+   "radius": 36
+  },
+  "SuaGhiNhanh.dc.html": {
+   "x": 470,
+   "y": 11584,
+   "w": 390,
+   "h": 844,
+   "title": "Sửa Ghi nhanh",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "XuatDuLieu.dc.html": {
+   "x": 940,
+   "y": 11584,
+   "w": 390,
+   "h": 844,
+   "title": "Xuất dữ liệu",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "GioiThieu.dc.html": {
+   "x": 1410,
+   "y": 11584,
+   "w": 390,
+   "h": 844,
+   "title": "Giới thiệu",
+   "radius": 36
+  },
+  "DangNhap.dc.html": {
+   "x": 0,
+   "y": 12848,
+   "w": 390,
+   "h": 844,
+   "title": "Đăng nhập",
+   "radius": 36
+  },
+  "LanDau.dc.html": {
+   "x": 470,
+   "y": 12848,
+   "w": 390,
+   "h": 844,
+   "title": "Lần đầu mở app",
+   "radius": 36
+  },
+  "DangTai.dc.html": {
+   "x": 940,
+   "y": 12848,
+   "w": 390,
+   "h": 844,
+   "title": "Đang tải",
+   "radius": 36
+  },
+  "MatMang.dc.html": {
+   "x": 1410,
+   "y": 12848,
+   "w": 390,
+   "h": 844,
+   "title": "Mất mạng",
+   "radius": 36
+  },
+  "LuuLoi.dc.html": {
+   "x": 1880,
+   "y": 12848,
+   "w": 390,
+   "h": 844,
+   "title": "Lưu thất bại",
+   "radius": 36
+  },
+  "ThongBao.dc.html": {
+   "x": 0,
+   "y": 14112,
+   "w": 390,
+   "h": 1310,
+   "title": "Tất cả thông báo",
+   "radius": 36
+  },
+  "ToastLuu.dc.html": {
+   "x": 470,
+   "y": 14112,
+   "w": 390,
+   "h": 1580,
+   "title": "Đã lưu",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "ToastXoa.dc.html": {
+   "x": 940,
+   "y": 14112,
+   "w": 390,
+   "h": 1640,
+   "title": "Đã xóa",
+   "radius": 36
+  },
+  "ToastChuyen.dc.html": {
+   "x": 1410,
+   "y": 14112,
+   "w": 390,
+   "h": 844,
+   "title": "Đã chuyển tiền",
+   "radius": 36
+  },
+  "ToastDinhKy.dc.html": {
+   "x": 1880,
+   "y": 14112,
+   "w": 390,
+   "h": 1240,
+   "title": "Đã chạy định kỳ",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "ToastXuat.dc.html": {
+   "x": 2350,
+   "y": 14112,
+   "w": 390,
+   "h": 844,
+   "title": "Đã xuất tệp",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "ToastThieu.dc.html": {
+   "x": 2820,
+   "y": 14112,
+   "w": 390,
+   "h": 844,
+   "title": "Lỗi: thiếu số tiền",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "ToastTrung.dc.html": {
+   "x": 3290,
+   "y": 14112,
+   "w": 390,
+   "h": 844,
+   "title": "Lỗi: trùng danh mục",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "WebTroLy.dc.html": {
+   "x": 0,
+   "y": 16172,
+   "w": 1280,
+   "h": 1020,
+   "title": "Trợ lý AI",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "WebTroLyPhanTich.dc.html": {
+   "x": 1360,
+   "y": 16172,
+   "w": 1280,
+   "h": 1090,
+   "title": "Trợ lý AI phân tích",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "WebTongQuan.dc.html": {
+   "x": 0,
+   "y": 17682,
+   "w": 1280,
+   "h": 1640,
+   "title": "Tổng quan",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "WebGiaoDich.dc.html": {
+   "x": 1360,
+   "y": 17682,
+   "w": 1280,
+   "h": 1200,
+   "title": "Giao dịch",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "WebGiaoDichChon.dc.html": {
+   "x": 2720,
+   "y": 17682,
+   "w": 1280,
+   "h": 1200,
+   "title": "Chọn nhiều giao dịch",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "WebThem.dc.html": {
+   "x": 0,
+   "y": 19742,
+   "w": 1280,
+   "h": 1200,
+   "title": "Thêm giao dịch",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "WebSuaGiaoDich.dc.html": {
+   "x": 1360,
+   "y": 19742,
+   "w": 1280,
+   "h": 1200,
+   "title": "Sửa giao dịch",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "WebThongKe.dc.html": {
+   "x": 2720,
+   "y": 19742,
+   "w": 1280,
+   "h": 1260,
+   "title": "Thống kê",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "WebVi.dc.html": {
+   "x": 0,
+   "y": 21422,
+   "w": 1280,
+   "h": 940,
+   "title": "Ví",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "WebChuyenVi.dc.html": {
+   "x": 1360,
+   "y": 21422,
+   "w": 1280,
+   "h": 940,
+   "title": "Chuyển tiền",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "WebDieuChinhVi.dc.html": {
+   "x": 2720,
+   "y": 21422,
+   "w": 1280,
+   "h": 940,
+   "title": "Điều chỉnh số dư",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "WebDanhMuc.dc.html": {
+   "x": 4080,
+   "y": 21422,
+   "w": 1280,
+   "h": 1180,
+   "title": "Danh mục",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "WebSuaDanhMuc.dc.html": {
+   "x": 5440,
+   "y": 21422,
+   "w": 1280,
+   "h": 1180,
+   "title": "Sửa danh mục",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "WebMucTieu.dc.html": {
+   "x": 0,
+   "y": 23022,
+   "w": 1280,
+   "h": 920,
+   "title": "Mục tiêu",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "WebNapTien.dc.html": {
+   "x": 1360,
+   "y": 23022,
+   "w": 1280,
+   "h": 920,
+   "title": "Nạp tiền vào mục tiêu",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "WebDinhKy.dc.html": {
+   "x": 2720,
+   "y": 23022,
+   "w": 1280,
+   "h": 900,
+   "title": "Định kỳ",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "WebDinhKyForm.dc.html": {
+   "x": 4080,
+   "y": 23022,
+   "w": 1280,
+   "h": 900,
+   "title": "Khoản định kỳ",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "WebSoNo.dc.html": {
+   "x": 0,
+   "y": 24362,
+   "w": 1280,
+   "h": 900,
+   "title": "Sổ nợ",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "WebGhiNo.dc.html": {
+   "x": 1360,
+   "y": 24362,
+   "w": 1280,
+   "h": 900,
+   "title": "Ghi tiền",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "WebCaiDat.dc.html": {
+   "x": 2720,
+   "y": 24362,
+   "w": 1280,
+   "h": 840,
+   "title": "Cài đặt",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "WebDangNhap.dc.html": {
+   "x": 4080,
+   "y": 24362,
+   "w": 1280,
+   "h": 800,
+   "title": "Đăng nhập",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "XepDanhMuc.dc.html": {
+   "x": 4700,
+   "y": 6750,
+   "w": 390,
+   "h": 844,
+   "title": "Sắp xếp danh mục",
+   "radius": 36,
+   "is_interactive": true
+  },
+  "ChiTietChuyen.dc.html": {
+   "x": 3290,
+   "y": 1120,
+   "w": 390,
+   "h": 844,
+   "title": "Sửa chuyển tiền",
+   "radius": 36,
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "BieuTuong.dc.html",
+  "Home3.dc.html",
+  "GiaoDich.dc.html",
+  "GiaoDichNam.dc.html",
+  "GiaoDichLoc.dc.html",
+  "BoLoc.dc.html",
+  "ChiTiet.dc.html",
+  "Them.dc.html",
+  "ChiTietChuyen.dc.html",
+  "TroLyTrong.dc.html",
+  "TroLy.dc.html",
+  "AIGhi.dc.html",
+  "AISo.dc.html",
+  "AIXem.dc.html",
+  "AIXem2.dc.html",
+  "AIPhanTich.dc.html",
+  "AIThu.dc.html",
+  "AIDeY.dc.html",
+  "AIHoi.dc.html",
+  "AIDang.dc.html",
+  "AINoi.dc.html",
+  "AIMang.dc.html",
+  "TKDong.dc.html",
+  "TKDanhMuc.dc.html",
+  "QuanLy.dc.html",
+  "Vi.dc.html",
+  "ViChiTiet.dc.html",
+  "ChuyenVi.dc.html",
+  "DieuChinhVi.dc.html",
+  "FormVi.dc.html",
+  "SuaVi.dc.html",
+  "DanhMucChiTiet.dc.html",
+  "FormDanhMuc.dc.html",
+  "SuaDanhMuc.dc.html",
+  "XepDanhMuc.dc.html",
+  "MucTieu.dc.html",
+  "MucTieuChiTiet.dc.html",
+  "NapTien.dc.html",
+  "FormMucTieu.dc.html",
+  "DinhKy.dc.html",
+  "TaoDinhKy.dc.html",
+  "TaoDinhKyNgay.dc.html",
+  "SoNo.dc.html",
+  "ThemNguoi.dc.html",
+  "SoNoChiTiet.dc.html",
+  "GhiNo.dc.html",
+  "CaiDat.dc.html",
+  "SuaGhiNhanh.dc.html",
+  "XuatDuLieu.dc.html",
+  "GioiThieu.dc.html",
+  "DangNhap.dc.html",
+  "LanDau.dc.html",
+  "DangTai.dc.html",
+  "MatMang.dc.html",
+  "LuuLoi.dc.html",
+  "ThongBao.dc.html",
+  "ToastLuu.dc.html",
+  "ToastXoa.dc.html",
+  "ToastChuyen.dc.html",
+  "ToastDinhKy.dc.html",
+  "ToastXuat.dc.html",
+  "ToastThieu.dc.html",
+  "ToastTrung.dc.html",
+  "WebTroLy.dc.html",
+  "WebTroLyPhanTich.dc.html",
+  "WebTongQuan.dc.html",
+  "WebGiaoDich.dc.html",
+  "WebGiaoDichChon.dc.html",
+  "WebThem.dc.html",
+  "WebSuaGiaoDich.dc.html",
+  "WebThongKe.dc.html",
+  "WebVi.dc.html",
+  "WebChuyenVi.dc.html",
+  "WebDieuChinhVi.dc.html",
+  "WebDanhMuc.dc.html",
+  "WebSuaDanhMuc.dc.html",
+  "WebMucTieu.dc.html",
+  "WebNapTien.dc.html",
+  "WebDinhKy.dc.html",
+  "WebDinhKyForm.dc.html",
+  "WebSoNo.dc.html",
+  "WebGhiNo.dc.html",
+  "WebCaiDat.dc.html",
+  "WebDangNhap.dc.html"
+ ],
+ "notes": {
+  "r0": {
+   "x": 0,
+   "y": -240,
+   "text": "Biểu tượng app",
+   "kind": "title1",
+   "maxW": 2700
+  },
+  "r1": {
+   "x": 0,
+   "y": 880,
+   "text": "Hằng ngày",
+   "kind": "title1",
+   "maxW": 2700
+  },
+  "r2": {
+   "x": 0,
+   "y": 2940,
+   "text": "Trợ lý AI",
+   "kind": "title1",
+   "maxW": 2700
+  },
+  "r3": {
+   "x": 0,
+   "y": 4780,
+   "text": "Thống kê",
+   "kind": "title1",
+   "maxW": 2700
+  },
+  "r4": {
+   "x": 0,
+   "y": 6510,
+   "text": "Quản lý, ví, danh mục",
+   "kind": "title1",
+   "maxW": 2700
+  },
+  "r5": {
+   "x": 0,
+   "y": 8420,
+   "text": "Mục tiêu và định kỳ",
+   "kind": "title1",
+   "maxW": 2700
+  },
+  "r6": {
+   "x": 0,
+   "y": 10080,
+   "text": "Sổ nợ",
+   "kind": "title1",
+   "maxW": 2700
+  },
+  "r7": {
+   "x": 0,
+   "y": 11344,
+   "text": "Cài đặt",
+   "kind": "title1",
+   "maxW": 2700
+  },
+  "r8": {
+   "x": 0,
+   "y": 12608,
+   "text": "Trạng thái đặc biệt",
+   "kind": "title1",
+   "maxW": 2700
+  },
+  "r9": {
+   "x": 0,
+   "y": 13872,
+   "text": "Thông báo",
+   "kind": "title1",
+   "maxW": 2700
+  },
+  "w0": {
+   "x": 0,
+   "y": 15932,
+   "text": "Web: trợ lý AI",
+   "kind": "title1",
+   "maxW": 2640
+  },
+  "w1": {
+   "x": 0,
+   "y": 17442,
+   "text": "Web: hằng ngày",
+   "kind": "title1",
+   "maxW": 2640
+  },
+  "w2": {
+   "x": 0,
+   "y": 19502,
+   "text": "Web: thêm, sửa giao dịch và thống kê",
+   "kind": "title1",
+   "maxW": 2640
+  },
+  "w3": {
+   "x": 0,
+   "y": 21182,
+   "text": "Web: ví và danh mục",
+   "kind": "title1",
+   "maxW": 2640
+  },
+  "w4": {
+   "x": 0,
+   "y": 22782,
+   "text": "Web: mục tiêu và định kỳ",
+   "kind": "title1",
+   "maxW": 2640
+  },
+  "w5": {
+   "x": 0,
+   "y": 24122,
+   "text": "Web: sổ nợ, cài đặt, đăng nhập",
+   "kind": "title1",
+   "maxW": 2640
+  }
+ },
+ "designSystems": []
+}

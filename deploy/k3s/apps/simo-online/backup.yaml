@@ -1,0 +1,77 @@
+# Daily dump, kept for 30 days. The volume is on the same machine as the database, so copy it
+# elsewhere too: this protects against mistakes, not against losing the disk.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-backup
+  namespace: simo-online
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: postgres-backup
+  namespace: simo-online
+spec:
+  schedule: "30 2 * * *"
+  timeZone: Asia/Ho_Chi_Minh
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: Never
+          enableServiceLinks: false
+          nodeSelector:
+            kubernetes.io/arch: amd64
+          containers:
+            - name: backup
+              image: postgres:18-alpine
+              env:
+                - name: PGHOST
+                  value: postgres
+                - name: PGUSER
+                  value: simo
+                - name: PGDATABASE
+                  value: simo
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: simo-online-secret
+                      key: POSTGRES_PASSWORD
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  set -eu
+                  umask 077
+                  file="/backups/simo-$(date -u +%Y%m%dT%H%M%SZ).dump"
+                  # A failed dump keeps the .partial name, so it is never taken for a good backup.
+                  pg_dump --format=custom --no-owner --no-privileges --file="$file.partial"
+                  pg_restore --list "$file.partial" >/dev/null
+                  mv "$file.partial" "$file"
+                  find /backups -name 'simo-*.dump*' -mtime +30 -delete
+                  echo "saved $file"
+              resources:
+                requests:
+                  cpu: 25m
+                  memory: 32Mi
+                limits:
+                  cpu: 500m
+                  memory: 256Mi
+              volumeMounts:
+                - name: backups
+                  mountPath: /backups
+          volumes:
+            - name: backups
+              persistentVolumeClaim:
+                claimName: postgres-backup
