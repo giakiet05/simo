@@ -5,8 +5,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"simo-online/server/internal/actor"
-	"simo-online/server/internal/httpserver"
+	"simo/server/internal/actor"
+	"simo/server/internal/httpserver"
 )
 
 // Register adds the goal routes.

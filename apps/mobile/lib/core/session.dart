@@ -97,8 +97,13 @@ class Cache {
   String? get savedAt => _prefs.getString(_time);
 
   /// Forgets everything.
-  Future<void> clear() async {
-    for (final key in _prefs.getKeys().where((key) => key.startsWith('cache')).toList()) {
+  Future<void> clear() => _remove('cache');
+
+  /// Forgets a path, whatever its query.
+  Future<void> forget(String path) => _remove('$_prefix$path');
+
+  Future<void> _remove(String start) async {
+    for (final key in _prefs.getKeys().where((key) => key.startsWith(start)).toList()) {
       await _prefs.remove(key);
     }
   }

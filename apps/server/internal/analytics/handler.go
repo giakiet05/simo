@@ -3,8 +3,8 @@ package analytics
 import (
 	"github.com/gin-gonic/gin"
 
-	"simo-online/server/internal/category"
-	"simo-online/server/internal/httpserver"
+	"simo/server/internal/category"
+	"simo/server/internal/httpserver"
 )
 
 // Register adds the overview and statistics routes.

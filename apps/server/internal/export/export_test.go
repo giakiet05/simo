@@ -12,9 +12,9 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/xuri/excelize/v2"
 
-	"simo-online/server/internal/actor"
-	"simo-online/server/internal/calendar"
-	"simo-online/server/internal/money"
+	"simo/server/internal/actor"
+	"simo/server/internal/calendar"
+	"simo/server/internal/money"
 )
 
 func sample(count int) report {

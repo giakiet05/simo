@@ -2,7 +2,7 @@
 
 - **Trạng thái**: Đã làm, khớp với code
 - **Ngày**: 2026-12-25
-- **Phạm vi**: Module Trợ lý AI của Simo Online
+- **Phạm vi**: Module Trợ lý AI của Simo
 - **Yêu cầu**: [srs.md](srs.md), mục 5.11
 - **Giao diện**: [design/canvas](design/canvas/index.html), hàng "Trợ lý AI"
 - "Bản hiện tại" trong tài liệu này là app Simo cũ, repo `simo`
@@ -91,7 +91,7 @@ type Result struct {
 |---|---|
 | `ai_messages` | Tin nhắn, vai trò, thẻ kết quả, thời gian |
 | `ai_actions` | Thao tác AI đề xuất hoặc đã làm: công cụ, tham số, trạng thái, liên kết tới `change_sets` để hoàn tác |
-| `ai_contexts` | Mốc "Bắt đầu lại" gần nhất của người dùng |
+| `ai_deleted_usage` | Token đã dùng trong ngày của đoạn chat đã xóa |
 
 Cột và ràng buộc đầy đủ: [database](database/README.md).
 
@@ -100,8 +100,9 @@ Cột và ràng buộc đầy đủ: [database](database/README.md).
 ## 3. Hội Thoại
 
 - **Một đoạn chat duy nhất**, chia theo ngày, tìm lại được. Web và điện thoại thấy cùng một lịch sử.
-- **Bối cảnh gửi cho model** gồm 10 lượt hỏi đáp gần nhất tính từ mốc "Bắt đầu lại", kèm tóm tắt kết quả công cụ của các lượt đó. Nhờ vậy câu nối tiếp như "còn tháng trước thì sao?" vẫn hiểu.
-- **"Bắt đầu lại"** chỉ xóa bối cảnh của AI, tin nhắn cũ vẫn còn.
+- **Bối cảnh gửi cho model** gồm 10 lượt hỏi đáp gần nhất, kèm tóm tắt kết quả công cụ của các lượt đó. Nhờ vậy câu nối tiếp như "còn tháng trước thì sao?" vẫn hiểu.
+- **Vạch "AI nhớ từ đây"** nằm trên lượt cũ nhất trong 10 lượt đó. Chưa quá 10 lượt thì không có vạch.
+- **Xóa đoạn chat** xóa hẳn mọi tin nhắn và thao tác đang chờ, sau khi hỏi xác nhận. Giao dịch đã ghi vẫn còn. Lượng token đã dùng trong ngày được giữ lại, để xóa chat không làm mới hạn mức.
 - **Dữ liệu nền** gửi kèm mỗi lượt: ngày giờ, danh sách ví, danh mục, người trong sổ nợ, mục tiêu. Số liệu chi tiết lấy qua công cụ, không nhồi sẵn vào prompt.
 - **Giọng nói** được chuyển thành chữ trên máy rồi gửi như tin thường.
 
@@ -329,7 +330,13 @@ Giữ nguyên từ bản hiện tại: từ điển tiền ("k", "lít", "củ")
 - **Log** ghi tên công cụ, thời gian, token, trạng thái. Không ghi nội dung tin nhắn hay số tiền.
 - **Mất mạng hoặc AI lỗi**: các màn hình khác vẫn dùng bình thường.
 
-Khoảng 50 công cụ gửi kèm mỗi lượt sẽ tốn token. Bước đầu gửi hết và tận dụng cache của nhà cung cấp. Nếu đo thấy chọn sai công cụ hoặc quá tốn, tách theo nhóm và chỉ nạp nhóm cần dùng.
+Khoảng 50 công cụ gửi kèm mỗi lượt sẽ tốn token, nên dựa vào prompt cache của nhà cung cấp: phần đầu giống hệt lần trước chỉ tính một phần mười giá. Thứ tự gửi vì vậy đi từ ít đổi tới hay đổi:
+
+1. Công cụ và lời dặn, giống nhau cho mọi người dùng. Đánh dấu điểm cache.
+2. Tiền tệ, ngôn ngữ, danh sách ví, danh mục, người trong sổ nợ, mục tiêu. Đánh dấu điểm cache.
+3. Các lượt chat gần đây, giờ hiện tại, câu hỏi.
+
+Không đưa giờ hay dữ liệu hay đổi vào hai phần đầu, không bỏ công cụ ở lượt cuối (dùng `tool_choice: none`). Cache giữ ít nhất 30 phút. Dấu điểm cache chỉ gửi khi gọi thẳng OpenAI, vì server khác có thể từ chối. Nếu đo thấy chọn sai công cụ, tách theo nhóm và chỉ nạp nhóm cần dùng.
 
 ---
 
@@ -339,12 +346,12 @@ Khoảng 50 công cụ gửi kèm mỗi lượt sẽ tốn token. Bước đầu
 |---|---|---|
 | `AI_ENABLED` | `true` | Thiếu khóa hoặc model thì tự tắt |
 | `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL` | | API kiểu Chat Completions |
-| `AI_REASONING_EFFORT` | trống | Họ `gpt-5.6` từ chối dùng công cụ nếu không đặt `none` |
+| `AI_REASONING_EFFORT` | trống | Họ `gpt-5.6` và `gpt-6-luna` từ chối dùng công cụ nếu không đặt `none` |
 | `AI_MAX_CONCURRENT` | 8 | Quá thì trả `AI_BUSY` |
 | `AI_TURN_TIMEOUT_SECONDS` | 60 | Quá thì trả `AI_TIMEOUT` |
 | `AI_MESSAGES_PER_MINUTE`, `AI_DAILY_TOKENS` | 12, 1,000,000 | Theo từng người dùng |
 
-Đo thật với `gpt-5.6-luna` ngày 25/12/2026: 11 câu, mỗi câu 1 đến 7 giây và khoảng 11 đến 27 nghìn token. Phần lớn là danh sách công cụ gửi kèm.
+Đo thật với `gpt-6-luna` ngày 26/12/2026: 3 câu, mỗi câu 4 đến 5 giây và khoảng 25 đến 28 nghìn token. Câu đầu đọc 50% từ cache, hai câu sau 75% đến 80%. Log `assistant turn` ghi `cached_tokens` và `stored_tokens` của từng câu.
 
 ---
 

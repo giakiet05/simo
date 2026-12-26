@@ -6,9 +6,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"simo-online/server/internal/calendar"
-	"simo-online/server/internal/money"
-	"simo-online/server/internal/opt"
+	"simo/server/internal/calendar"
+	"simo/server/internal/money"
+	"simo/server/internal/opt"
 )
 
 const (

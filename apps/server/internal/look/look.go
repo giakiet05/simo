@@ -4,7 +4,7 @@ package look
 import (
 	"regexp"
 
-	"simo-online/server/internal/apperr"
+	"simo/server/internal/apperr"
 )
 
 var (

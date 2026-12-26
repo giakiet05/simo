@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"strings"
 
-	"simo-online/server/internal/actor"
-	"simo-online/server/internal/ai/conversation"
-	"simo-online/server/internal/ai/llm"
-	"simo-online/server/internal/ai/tools"
+	"simo/server/internal/actor"
+	"simo/server/internal/ai/conversation"
+	"simo/server/internal/ai/llm"
+	"simo/server/internal/ai/tools"
 )
 
 // instructions never change between users or turns, so the provider can cache them.
@@ -82,8 +82,10 @@ type item struct {
 	Default bool   `json:"default,omitempty"`
 }
 
-// messages builds the conversation for the model: rules, reference data, recent
-// turns and the new question.
+// messages builds the conversation for the model: rules, reference data, recent turns,
+// the time and the new question. What changes least comes first, because the provider only
+// reuses a beginning that is exactly the same: the rules (with the tools before them) are
+// shared by every user, the reference data by the questions of one user.
 func (s *Service) messages(ctx context.Context, a actor.Actor, reply conversation.Message, question string) ([]llm.Message, error) {
 	data, err := loadReference(ctx, a, s.services)
 	if err != nil {
@@ -95,9 +97,8 @@ func (s *Service) messages(ctx context.Context, a actor.Actor, reply conversatio
 	}
 	now := a.Now.In(a.Location)
 	result := []llm.Message{
-		{Role: llm.System, Content: instructions},
-		{Role: llm.System, Content: fmt.Sprintf("Now: %s %s. Currency: %s. App language: %s.\nReference data:\n%s",
-			now.Format("Monday"), now.Format("2006-01-02 15:04"), a.Currency, a.Language, encoded)},
+		{Role: llm.System, Content: instructions, Reusable: true},
+		{Role: llm.System, Content: fmt.Sprintf("Currency: %s. App language: %s.\nReference data:\n%s", a.Currency, a.Language, encoded), Reusable: true},
 	}
 	turns, err := s.store.Turns(ctx, a, reply.ID, historyTurns)
 	if err != nil {
@@ -112,7 +113,9 @@ func (s *Service) messages(ctx context.Context, a actor.Actor, reply conversatio
 			result = append(result, llm.Message{Role: llm.Assistant, Content: turn.Answer})
 		}
 	}
-	return append(result, llm.Message{Role: llm.User, Content: question}), nil
+	return append(result,
+		llm.Message{Role: llm.System, Content: fmt.Sprintf("Now: %s %s.", now.Format("Monday"), now.Format("2006-01-02 15:04"))},
+		llm.Message{Role: llm.User, Content: question}), nil
 }
 
 // toolNote reminds the model what its tools returned in an earlier turn.

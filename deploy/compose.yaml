@@ -2,12 +2,12 @@
 # together with the other two files. Production runs the manifests in giakiet05/k3s-infra: a new
 # variable has to be added there too.
 # Variables are described in .env.example.
-name: simo-online
+name: simo
 
 services:
   # Exactly one instance: live updates and the recurring schedule live in its memory.
   server:
-    image: ghcr.io/giakiet05/simo-online-server:${TAG:-main}
+    image: ghcr.io/giakiet05/simo/server:${TAG:-main}
     restart: unless-stopped
     environment:
       APP_ENV: ${APP_ENV:-production}
@@ -28,7 +28,7 @@ services:
     security_opt: ["no-new-privileges:true"]
 
   web:
-    image: ghcr.io/giakiet05/simo-online-web:${TAG:-main}
+    image: ghcr.io/giakiet05/simo/web:${TAG:-main}
     restart: unless-stopped
     depends_on:
       server:

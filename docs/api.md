@@ -1,4 +1,4 @@
-# API Simo Online
+# API Simo
 
 - **Trạng thái**: Đã làm, khớp với code
 - **Ngày**: 2026-12-25
@@ -387,7 +387,7 @@ Danh sách công cụ và luật xác nhận: [ai-assistant-design.md](ai-assist
 | POST | `/ai/messages/{id}/stop` | Dừng lượt đang chạy, giữ những gì đã làm | FR-AI-13 |
 | POST | `/ai/actions/{id}/confirm` | Đồng ý thao tác đang chờ | FR-AI-04 |
 | POST | `/ai/actions/{id}/cancel` | Bỏ thao tác đang chờ | FR-AI-04 |
-| POST | `/ai/context/reset` | "Bắt đầu lại" | FR-AI-12 |
+| DELETE | `/ai/messages` | Xóa toàn bộ đoạn chat. Đang trả lời dở thì báo `AI_BUSY` | FR-AI-12 |
 
 ```json
 // POST /ai/messages. Giọng nói được chuyển thành chữ trên máy trước khi gửi
@@ -407,6 +407,7 @@ Sự kiện trong stream:
 | `error` | `code`: `AI_UNAVAILABLE`, `AI_TIMEOUT` hoặc `INTERNAL`. Thẻ đã nhận trước đó vẫn đúng |
 
 - `status` của thẻ thao tác: `pending`, `done`, `cancelled`, `failed`, `undone`. Danh sách loại thẻ: [ai-assistant-design.md](ai-assistant-design.md), mục 5.1.
+- Trang đầu của `GET /ai/messages` có thêm `remembered_from`: id câu hỏi cũ nhất sẽ gửi kèm câu tiếp theo, `null` khi AI còn nhớ hết. Tìm bằng `q` thì không có trường này.
 - Dòng `: keep-alive` cứ 15 giây một lần, app bỏ qua.
 - Đứt kết nối không làm dừng lượt đang chạy. App tải lại `/ai/messages` để lấy kết quả. Muốn dừng thì gọi `/stop`.
 - Gửi lại cùng `id` không chạy lần hai, chỉ trả lại câu trả lời đã có.

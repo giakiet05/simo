@@ -14,10 +14,10 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"simo-online/server/internal/app"
-	"simo-online/server/internal/config"
-	"simo-online/server/internal/postgres"
-	"simo-online/server/migrations"
+	"simo/server/internal/app"
+	"simo/server/internal/config"
+	"simo/server/internal/postgres"
+	"simo/server/migrations"
 )
 
 func main() {

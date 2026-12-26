@@ -12,10 +12,10 @@ import (
 
 	"github.com/google/uuid"
 
-	"simo-online/server/internal/actor"
-	"simo-online/server/internal/apperr"
-	"simo-online/server/internal/calendar"
-	"simo-online/server/internal/money"
+	"simo/server/internal/actor"
+	"simo/server/internal/apperr"
+	"simo/server/internal/calendar"
+	"simo/server/internal/money"
 )
 
 // Card is a visual result for the client. docs/ai-assistant-design.md lists the types.

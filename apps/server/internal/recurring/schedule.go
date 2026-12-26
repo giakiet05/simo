@@ -4,8 +4,8 @@ package recurring
 import (
 	"slices"
 
-	"simo-online/server/internal/apperr"
-	"simo-online/server/internal/calendar"
+	"simo/server/internal/apperr"
+	"simo/server/internal/calendar"
 )
 
 // Frequencies of a schedule.

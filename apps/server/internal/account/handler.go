@@ -8,8 +8,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"simo-online/server/internal/apperr"
-	"simo-online/server/internal/httpserver"
+	"simo/server/internal/apperr"
+	"simo/server/internal/httpserver"
 )
 
 const (

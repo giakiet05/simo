@@ -1,16 +1,40 @@
 package migrations_test
 
 import (
+	"bytes"
 	"context"
 	"testing"
+	"time"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"simo-online/server/internal/postgres"
-	"simo-online/server/internal/testdb"
-	"simo-online/server/migrations"
+	"simo/server/internal/postgres"
+	"simo/server/internal/testdb"
+	"simo/server/migrations"
 )
+
+// TestGeneratedIDs checks the shape and order of uuidv7() on servers that lack a built-in one.
+func TestGeneratedIDs(t *testing.T) {
+	ctx := context.Background()
+	pool := testdb.Open(t)
+	before := time.Now().Add(-time.Minute)
+	ids, err := postgres.Column[uuid.UUID](ctx, pool, `SELECT uuidv7() FROM generate_series(1, 2000)`)
+	require.NoError(t, err)
+	seen := map[uuid.UUID]bool{}
+	for index, id := range ids {
+		require.Equal(t, uuid.Version(7), id.Version())
+		require.Equal(t, uuid.RFC4122, id.Variant())
+		require.False(t, seen[id])
+		seen[id] = true
+		if index > 0 {
+			require.LessOrEqual(t, bytes.Compare(ids[index-1][:8], id[:8]), 0, "later IDs sort later")
+		}
+	}
+	seconds, nanoseconds := ids[0].Time().UnixTime()
+	assert.WithinRange(t, time.Unix(seconds, nanoseconds), before, time.Now().Add(time.Minute))
+}
 
 // TestTransferFeesBecomeSpending upgrades a database that still has fees and budgets.
 func TestTransferFeesBecomeSpending(t *testing.T) {
@@ -35,6 +59,7 @@ func TestTransferFeesBecomeSpending(t *testing.T) {
 	}
 
 	run(`DROP SCHEMA public CASCADE; CREATE SCHEMA public`)
+	run(file("0000_uuidv7.sql"))
 	run(file("0001_init.sql"))
 	run(`
 		INSERT INTO users (id, google_sub, email) VALUES ('00000000-0000-0000-0000-000000000001', 'g', 'a@example.test');

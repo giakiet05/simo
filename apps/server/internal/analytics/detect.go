@@ -8,12 +8,12 @@ import (
 
 	"github.com/google/uuid"
 
-	"simo-online/server/internal/actor"
-	"simo-online/server/internal/calendar"
-	"simo-online/server/internal/category"
-	"simo-online/server/internal/fold"
-	"simo-online/server/internal/money"
-	"simo-online/server/internal/recurring"
+	"simo/server/internal/actor"
+	"simo/server/internal/calendar"
+	"simo/server/internal/category"
+	"simo/server/internal/fold"
+	"simo/server/internal/money"
+	"simo/server/internal/recurring"
 )
 
 const (
@@ -87,7 +87,7 @@ func findAnomalies(expenses []entry, today calendar.Date, currency string) Anoma
 	var recent []entry
 	for _, item := range expenses {
 		if !item.OccurredOn.Before(today.AddDays(1 - paceDays)) {
-			history[item.category()] = append(history[item.category()], item.Amount)
+			history[item.CategoryName] = append(history[item.CategoryName], item.Amount)
 		}
 		if !item.OccurredOn.Before(from) {
 			recent = append(recent, item)
@@ -109,7 +109,7 @@ func findAnomalies(expenses []entry, today calendar.Date, currency string) Anoma
 	same := map[fingerprint][]entry{}
 	var order []fingerprint
 	for _, item := range recent {
-		if usual := typical[item.category()]; usual > 0 && item.Amount > 3*usual {
+		if usual := typical[item.CategoryName]; usual > 0 && item.Amount > 3*usual {
 			found := notable(item)
 			found.Typical = usual
 			result.Large = append(result.Large, found)
@@ -129,7 +129,7 @@ func findAnomalies(expenses []entry, today calendar.Date, currency string) Anoma
 
 func notable(item entry) Notable {
 	return Notable{
-		TransactionID: item.ID, Note: item.Note, Category: item.category(), Wallet: item.WalletName,
+		TransactionID: item.ID, Note: item.Note, Category: item.CategoryName, Wallet: item.WalletName,
 		Amount: item.Amount, OccurredOn: item.OccurredOn,
 	}
 }
@@ -168,9 +168,9 @@ func surges(expenses []entry, today calendar.Date, currency string) []Surge {
 	for _, item := range expenses {
 		switch months := today.Month().Sub(item.OccurredOn.Month()); {
 		case months == 0:
-			current[item.category()] += item.Amount
+			current[item.CategoryName] += item.Amount
 		case months <= 3 && item.OccurredOn.Day() <= today.Day():
-			previous[item.category()] += item.Amount
+			previous[item.CategoryName] += item.Amount
 		}
 	}
 	result := []Surge{}

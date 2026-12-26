@@ -13,7 +13,7 @@ val keyProperties = Properties().apply {
 }
 
 android {
-    namespace = "com.simolab.simo.online"
+    namespace = "com.simolab.simo"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -23,8 +23,7 @@ android {
     }
 
     defaultConfig {
-        // Differs from the old app (com.simolab.simo) so both can stay installed.
-        applicationId = "com.simolab.simo.online"
+        applicationId = "com.simolab.simo"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api.dart';
-import '../../core/changes.dart';
 import '../../core/data.dart';
 import '../../core/l10n.dart';
 import '../../core/models.dart';
@@ -12,6 +11,7 @@ import '../../ui/controls.dart';
 import '../../ui/layout.dart';
 import '../../ui/line_icon.dart';
 import '../../ui/pickers.dart';
+import '../../ui/sheet.dart';
 import '../../ui/theme.dart';
 import '../transactions/transaction_rows.dart';
 import 'cards.dart';
@@ -75,6 +75,12 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
     });
   }
 
+  Future<void> _clear() async {
+    FocusScope.of(context).unfocus();
+    final sure = await askSure(context, title: _l.t('ai.clearAsk'), text: _l.t('ai.clearText'), yes: _l.t('common.delete'));
+    if (sure && mounted) await ref.read(chatProvider.notifier).clear();
+  }
+
   Future<void> _speak() async {
     FocusScope.of(context).unfocus();
     final words = await askSpeech(context, ref);
@@ -133,13 +139,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
                 ),
                 if (!off) ...[
                   IconAction(LineIcon.search, label: l.t('ai.search'), onPressed: () => setState(() => _searching = true)),
-                  IconAction(
-                    LineIcon.refreshCw,
-                    label: l.t('ai.restart'),
-                    onPressed: running
-                        ? null
-                        : () => ref.read(changesProvider).run((api) => api.post('/ai/context/reset'), done: (_) => l.t('ai.restarted')),
-                  ),
+                  if (messages.isNotEmpty || live != null) IconAction(LineIcon.trash, label: l.t('ai.clear'), onPressed: running ? null : _clear),
                 ],
               ],
             ],
@@ -174,6 +174,8 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
     }
     final offset = live == null ? 0 : 1;
     final more = history.value?.next != null;
+    // Null while the assistant still remembers the whole conversation.
+    final rememberedFrom = history.value?.pages.firstOrNull?['remembered_from'] as String?;
     // Reversed, so the newest message stays in view while an answer grows.
     return ListView.builder(
       controller: _scroll,
@@ -193,6 +195,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (isNewDay) _DayLine(l.dayTitle(day)),
+            if (message.id == rememberedFrom) _DayLine(l.t('ai.remembers'), color: Palette.brand),
             if (message.role == 'user') _Question(message.content) else _saved(l, message, busy: live != null && !live.ended),
           ],
         );
@@ -288,21 +291,22 @@ class _RoundButton extends StatelessWidget {
 }
 
 class _DayLine extends StatelessWidget {
-  const _DayLine(this.text);
+  const _DayLine(this.text, {this.color});
 
   final String text;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 10),
     child: Row(
       children: [
-        const Expanded(child: Divider(color: Palette.line)),
+        Expanded(child: Divider(color: color ?? Palette.line)),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14),
-          child: Text(text, style: Styles.small),
+          child: Text(text, style: Styles.small.copyWith(color: color)),
         ),
-        const Expanded(child: Divider(color: Palette.line)),
+        Expanded(child: Divider(color: color ?? Palette.line)),
       ],
     ),
   );

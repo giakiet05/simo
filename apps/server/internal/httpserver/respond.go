@@ -12,9 +12,9 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
-	"simo-online/server/internal/actor"
-	"simo-online/server/internal/apperr"
-	"simo-online/server/internal/calendar"
+	"simo/server/internal/actor"
+	"simo/server/internal/apperr"
+	"simo/server/internal/calendar"
 )
 
 const (

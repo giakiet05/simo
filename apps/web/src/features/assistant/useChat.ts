@@ -48,7 +48,7 @@ export function useChat(search: string) {
   const stream = useRef<AbortController | null>(null)
   const history = useInfiniteQuery({
     queryKey: [messagesKey, search],
-    queryFn: ({ pageParam, signal }) => api.get<{ items: ChatMessage[] }>(`${messagesKey}${query({ q: search || undefined, cursor: pageParam })}`, signal),
+    queryFn: ({ pageParam, signal }) => api.get<{ items: ChatMessage[]; remembered_from?: string | null }>(`${messagesKey}${query({ q: search || undefined, cursor: pageParam })}`, signal),
     initialPageParam: '',
     getNextPageParam: (last) => last.nextCursor,
     // An answer started on another page or device keeps running on the server.
@@ -83,9 +83,16 @@ export function useChat(search: string) {
     },
     [client],
   )
+  const clear = async () => {
+    const reply = await api.delete<{ deleted: boolean }>(messagesKey)
+    setLive(null)
+    // Earlier searches still hold deleted messages.
+    client.removeQueries({ queryKey: [messagesKey], type: 'inactive' })
+    return reply
+  }
   const stop = async () => {
     if (live?.replyId) await api.post(`${messagesKey}/${live.replyId}/stop`)
   }
 
-  return { history, messages: live ? messages.filter((message) => message.id !== live.id && message.reply_to !== live.id) : messages, live, ask, stop }
+  return { history, messages: live ? messages.filter((message) => message.id !== live.id && message.reply_to !== live.id) : messages, live, ask, clear, stop, rememberedFrom: history.data?.pages[0]?.data.remembered_from }
 }

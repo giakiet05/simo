@@ -6,9 +6,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"simo-online/server/internal/calendar"
-	"simo-online/server/internal/money"
-	"simo-online/server/internal/postgres"
+	"simo/server/internal/calendar"
+	"simo/server/internal/money"
+	"simo/server/internal/postgres"
 )
 
 // Rows of the old database, already limited to what still exists there. Old instants

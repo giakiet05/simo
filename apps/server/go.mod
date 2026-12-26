@@ -1,4 +1,4 @@
-module simo-online/server
+module simo/server
 
 go 1.27.4
 

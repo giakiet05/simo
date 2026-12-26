@@ -3,7 +3,7 @@ package undo
 import (
 	"github.com/google/uuid"
 
-	"simo-online/server/internal/apperr"
+	"simo/server/internal/apperr"
 )
 
 // NewID returns the id chosen by the client, or a fresh time-ordered one.

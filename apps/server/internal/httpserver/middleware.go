@@ -13,7 +13,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
-	"simo-online/server/internal/apperr"
+	"simo/server/internal/apperr"
 )
 
 const maxBodyBytes = 1 << 20

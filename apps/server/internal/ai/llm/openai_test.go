@@ -22,7 +22,7 @@ data: {"choices":[{"delta":{"content":"ghi"}}]}
 data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"a","function":{"name":"wallet_view","arguments":""}}]}}]}
 data: {"choices":[{"delta":{"tool_calls":[{"index":1,"id":"b","function":{"name":"calculate","arguments":"{\"expr"}}]}}]}
 data: {"choices":[{"delta":{"tool_calls":[{"index":1,"function":{"arguments":"ession\":\"1+1\"}"}}]}}]}
-data: {"choices":[],"usage":{"total_tokens":42}}
+data: {"choices":[],"usage":{"total_tokens":42,"prompt_tokens_details":{"cached_tokens":30,"cache_write_tokens":5}}}
 data: [DONE]
 `
 
@@ -41,22 +41,35 @@ func TestCompleteJoinsStream(t *testing.T) {
 	}))
 	defer server.Close()
 	client := NewOpenAI(server.URL, "key", "model", "low")
-	client.backoff = time.Microsecond
+	client.backoff, client.marks = time.Microsecond, true
 	var shown strings.Builder
 	response, err := client.Complete(context.Background(), Request{
-		Messages: []Message{{Role: User, Content: "hi"}, {Role: Assistant, ToolCalls: []ToolCall{{ID: "x", Name: "n", Arguments: json.RawMessage(`{}`)}}}, {Role: ToolRole, ToolCallID: "x", Content: "1"}},
-		Tools:    []Tool{{Name: "calculate", Schema: map[string]any{"type": "object"}}},
+		Messages: []Message{{Role: System, Content: "rules", Reusable: true}, {Role: User, Content: "hi"}, {Role: Assistant, ToolCalls: []ToolCall{{ID: "x", Name: "n", Arguments: json.RawMessage(`{}`)}}}, {Role: ToolRole, ToolCallID: "x", Content: "1"}},
+		Tools:    []Tool{{Name: "calculate", Schema: map[string]any{"type": "object"}}}, AnswerOnly: true,
 	}, func(text string) { shown.WriteString(text) })
 	require.NoError(t, err)
 	assert.Equal(t, 2, attempts)
 	assert.Equal(t, "Đã ghi", shown.String())
 	assert.Equal(t, "Đã ghi", response.Content)
-	assert.Equal(t, 42, response.Tokens)
+	assert.Equal(t, []int{42, 30, 5}, []int{response.Tokens, response.Cached, response.Stored})
 	require.Len(t, response.ToolCalls, 2)
 	assert.JSONEq(t, `{}`, string(response.ToolCalls[0].Arguments))
 	assert.JSONEq(t, `{"expression":"1+1"}`, string(response.ToolCalls[1].Arguments))
 	assert.Equal(t, "low", sent["reasoning_effort"])
-	assert.Len(t, sent["messages"], 3)
+	assert.Equal(t, "none", sent["tool_choice"])
+	assert.Len(t, sent["tools"], 1)
+	messages := sent["messages"].([]any)
+	require.Len(t, messages, 4)
+	assert.Equal(t, []any{map[string]any{"type": "text", "text": "rules", "prompt_cache_breakpoint": map[string]any{"mode": "explicit"}}}, messages[0].(map[string]any)["content"])
+	assert.Equal(t, "hi", messages[1].(map[string]any)["content"])
+}
+
+func TestOnlyOpenAIGetsCacheMarks(t *testing.T) {
+	assert.True(t, NewOpenAI("https://api.openai.com/v1", "key", "model", "").marks)
+	other := NewOpenAI("http://localhost:11434/v1", "key", "model", "")
+	payload, err := other.encode(Request{Messages: []Message{{Role: System, Content: "rules", Reusable: true}}})
+	require.NoError(t, err)
+	assert.NotContains(t, string(payload), "prompt_cache_breakpoint")
 }
 
 func TestCompleteRejectsBrokenAnswers(t *testing.T) {

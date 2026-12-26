@@ -9,9 +9,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"simo-online/server/internal/calendar"
-	"simo-online/server/internal/postgres"
-	"simo-online/server/internal/undo"
+	"simo/server/internal/calendar"
+	"simo/server/internal/postgres"
+	"simo/server/internal/undo"
 )
 
 const (

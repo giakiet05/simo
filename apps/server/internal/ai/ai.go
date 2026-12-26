@@ -12,16 +12,16 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
-	"simo-online/server/internal/actor"
-	"simo-online/server/internal/ai/agent"
-	"simo-online/server/internal/ai/conversation"
-	"simo-online/server/internal/ai/llm"
-	"simo-online/server/internal/ai/tools"
-	"simo-online/server/internal/apperr"
-	"simo-online/server/internal/config"
-	"simo-online/server/internal/httpserver"
-	"simo-online/server/internal/page"
-	"simo-online/server/internal/postgres"
+	"simo/server/internal/actor"
+	"simo/server/internal/ai/agent"
+	"simo/server/internal/ai/conversation"
+	"simo/server/internal/ai/llm"
+	"simo/server/internal/ai/tools"
+	"simo/server/internal/apperr"
+	"simo/server/internal/config"
+	"simo/server/internal/httpserver"
+	"simo/server/internal/page"
+	"simo/server/internal/postgres"
 )
 
 const heartbeatInterval = 15 * time.Second
@@ -54,10 +54,10 @@ func (m *Module) Register(streams, private gin.IRouter) {
 	private = private.Group("", m.requireEnabled)
 	streams.POST("/ai/messages", m.send)
 	private.GET("/ai/messages", m.list)
+	private.DELETE("/ai/messages", m.clear)
 	private.POST("/ai/messages/:id/stop", m.stop)
 	private.POST("/ai/actions/:id/confirm", m.decide(func(s *agent.Service) decision { return s.Confirm }))
 	private.POST("/ai/actions/:id/cancel", m.decide(func(s *agent.Service) decision { return s.Cancel }))
-	private.POST("/ai/context/reset", m.reset)
 }
 
 func (m *Module) requireEnabled(c *gin.Context) {
@@ -137,7 +137,15 @@ func (m *Module) list(c *gin.Context) {
 		httpserver.Fail(c, err)
 		return
 	}
-	httpserver.Page(c, gin.H{"items": messages}, next)
+	data := gin.H{"items": messages}
+	// Only the first page of the plain chat says where the assistant's memory starts.
+	if request.Cursor == "" && c.Query("q") == "" {
+		if data["remembered_from"], err = m.agent.RememberedFrom(c.Request.Context(), httpserver.Actor(c)); err != nil {
+			httpserver.Fail(c, err)
+			return
+		}
+	}
+	httpserver.Page(c, data, next)
 }
 
 func (m *Module) stop(c *gin.Context) {
@@ -171,10 +179,11 @@ func (m *Module) decide(pick func(*agent.Service) decision) gin.HandlerFunc {
 	}
 }
 
-func (m *Module) reset(c *gin.Context) {
-	if err := m.store.Reset(c.Request.Context(), httpserver.Actor(c)); err != nil {
+// clear deletes the whole chat.
+func (m *Module) clear(c *gin.Context) {
+	if err := m.store.Clear(c.Request.Context(), httpserver.Actor(c)); err != nil {
 		httpserver.Fail(c, err)
 		return
 	}
-	httpserver.OK(c, gin.H{"reset": true})
+	httpserver.OK(c, gin.H{"deleted": true})
 }

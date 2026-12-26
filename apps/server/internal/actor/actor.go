@@ -6,7 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"simo-online/server/internal/calendar"
+	"simo/server/internal/calendar"
 )
 
 // Source says which interface triggered a change.

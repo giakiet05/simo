@@ -1,12 +1,13 @@
 #!/bin/sh
 # Runs the tests against a throwaway PostgreSQL container, or against TEST_DATABASE_URL
-# when it is set. Arguments go to `go test`.
+# when it is set. The version is the one of production; the app runs on 18 too, see
+# POSTGRES_VERSION. Arguments go to `go test`.
 set -eu
 cd "$(dirname "$0")/.."
 
 if [ -z "${TEST_DATABASE_URL:-}" ]; then
-  container=$(docker run --rm -d -p 127.0.0.1::5432 -e POSTGRES_PASSWORD=test --tmpfs /var/lib/postgresql \
-    postgres:18-alpine -c fsync=off -c max_connections=300)
+  container=$(docker run --rm -d -p 127.0.0.1::5432 -e POSTGRES_PASSWORD=test -e PGDATA=/data --tmpfs /data \
+    "postgres:${POSTGRES_VERSION:-17}-alpine" -c fsync=off -c max_connections=300)
   trap 'docker stop "$container" >/dev/null' EXIT INT TERM
   # The image starts a temporary server first, which listens on the socket only.
   tries=0

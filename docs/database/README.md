@@ -2,7 +2,7 @@
 
 - **Trạng thái**: Đã làm, khớp với code
 - **Ngày**: 2026-12-25
-- **Hệ quản trị**: PostgreSQL 18
+- **Hệ quản trị**: PostgreSQL 17 trở lên. Bản 17 chưa có `uuidv7()`, migration đầu tiên tự tạo
 - **Schema đầy đủ**: [schema.sql](schema.sql), gồm 18 bảng và 5 view, là kết quả sau migration `0003`. Migration nằm ở `apps/server/migrations/`.
 
 ---
@@ -34,7 +34,7 @@ erDiagram
     users ||--o{ goals : "đặt"
     users ||--o{ change_sets : "hoàn tác"
     users ||--o{ ai_messages : "chat"
-    users ||--o| ai_contexts : "bối cảnh"
+    users ||--o| ai_deleted_usage : "token đã dùng"
 
     categories ||--o{ category_limits : "hạn mức theo tháng"
     categories |o--o{ transactions : "phân loại"
@@ -238,9 +238,10 @@ erDiagram
         jsonb changes "trước và sau"
         timestamptz undone_at
     }
-    ai_contexts {
+    ai_deleted_usage {
         uuid user_id PK, FK
-        timestamptz started_at "mốc Bắt đầu lại"
+        int tokens "đã dùng trong ngày xóa chat"
+        timestamptz deleted_at
     }
     ai_messages {
         uuid id PK
@@ -264,7 +265,7 @@ erDiagram
     }
     users ||--o{ sessions : ""
     users ||--o{ change_sets : ""
-    users ||--o| ai_contexts : ""
+    users ||--o| ai_deleted_usage : ""
     users ||--o{ ai_messages : ""
     ai_messages ||--o{ ai_actions : ""
     change_sets |o--o{ ai_actions : ""

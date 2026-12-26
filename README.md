@@ -1,4 +1,4 @@
-# Simo Online
+# Simo
 
 Ứng dụng quản lý chi tiêu cá nhân trên điện thoại và web, bản client-server viết lại từ Simo.
 

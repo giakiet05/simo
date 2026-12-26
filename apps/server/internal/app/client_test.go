@@ -16,9 +16,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
 
-	"simo-online/server/internal/ai/llm"
-	"simo-online/server/internal/config"
-	"simo-online/server/internal/testdb"
+	"simo/server/internal/ai/llm"
+	"simo/server/internal/config"
+	"simo/server/internal/testdb"
 )
 
 const webOrigin = "http://localhost:5173"

@@ -1,4 +1,4 @@
-# Kiến Trúc Simo Online
+# Kiến Trúc Simo
 
 - **Trạng thái**: Đã làm, khớp với code
 - **Ngày**: 2026-12-25
@@ -8,7 +8,7 @@
 
 ## 1. Tổng Quan
 
-Simo Online là monorepo có ba app: **mobile**, **web** và **server**. Server giữ toàn bộ dữ liệu và luật nghiệp vụ. Mobile và web chỉ hiển thị và gửi yêu cầu.
+Simo là monorepo có ba app: **mobile**, **web** và **server**. Server giữ toàn bộ dữ liệu và luật nghiệp vụ. Mobile và web chỉ hiển thị và gửi yêu cầu.
 
 ```mermaid
 flowchart LR
@@ -38,7 +38,7 @@ Giữ công nghệ của app cũ, bỏ những gì chỉ phục vụ offline.
 | Phần | Dùng | Bỏ so với app cũ |
 |---|---|---|
 | Server | Go, Gin, `pgx`, `slog` | `net/http` ServeMux, API đồng bộ, JWT |
-| Database | PostgreSQL 18 | |
+| Database | PostgreSQL 17 trở lên | |
 | Web | React 19, TypeScript, Vite, TanStack Query, Tailwind 4 | IndexedDB, dữ liệu cục bộ |
 | Mobile | Flutter, Riverpod, `http`, `speech_to_text`, `google_sign_in` | `sqflite`, quảng cáo, `.env` đóng trong app, gọi AI trực tiếp |
 | Triển khai | k3s, ArgoCD, GHCR, `giakiet05/ci-templates`; Docker Compose trên máy phát triển | |
@@ -246,21 +246,20 @@ sequenceDiagram
 ```mermaid
 flowchart LR
     Net[Máy trong Tailscale] --> Proxy[Traefik]
-    Proxy -->|/| Web[web: nginx và tệp tĩnh]
-    Proxy -->|/api| Server[server]
-    Server --> PG[(postgres)]
+    Proxy -->|simo.giakiet.io.vn| Web[web: nginx và tệp tĩnh]
+    Proxy -->|simo.giakiet.io.vn/api và simo-api.giakiet.io.vn| Server[server]
+    Server --> PG[(PostgreSQL chung)]
     Backup[Sao lưu hằng ngày] --> PG
 ```
 
-- Hai container `web` và `server`, cộng một PostgreSQL 18 riêng, vì PostgreSQL dùng chung của cụm là bản 17, thiếu `uuidv7()`. Chỉ chạy **một** bản `server`, vì SSE và bộ chạy định kỳ giả định như vậy.
+- Hai container `web` và `server` trong namespace `simo`, dùng database `simo` trên PostgreSQL 17 chung của cụm. `uuidv7()` chỉ có từ bản 18 nên migration đầu tiên tự tạo khi thiếu. Chỉ chạy **một** bản `server`, vì SSE và bộ chạy định kỳ giả định như vậy.
 - Migration chạy khi server khởi động, trước khi nhận yêu cầu.
 - CI theo [ci-templates](https://github.com/giakiet05/ci-templates): PR thì lint, test, build. Vào `main` thì build, quét lỗ hổng, đẩy lên GHCR. Gắn tag `v*` thì CI ghi tag mới vào `giakiet05/k3s-infra`, ArgoCD triển khai, và workflow `mobile` build APK. Lý do ở [ADR 0004](adr/0004-gitops-k3s.md), các bước ở [deploy.md](deploy.md).
-- CronJob sao lưu 2:30 mỗi đêm, giữ 30 ngày, nhưng nằm cùng ổ đĩa với database nên phải chép thêm ra máy khác. `deploy/restore.sh` khôi phục vào database trống, nên thử định kỳ.
+- CronJob sao lưu 2:30 mỗi đêm, giữ 30 ngày, nằm ở `homeserver`, khác máy với database. `deploy/restore.sh` khôi phục vào database trống, nên thử định kỳ.
 
 | Tệp trong `deploy/` | Dùng khi |
 |---|---|
 | `compose.yaml` | Danh sách image cho CI, và phần gốc của `make up` |
-| `k3s/` | Manifest để chép sang `giakiet05/k3s-infra` lần đầu |
 | `compose.build.yaml` | Cách build image, cho CI và máy phát triển |
 | `compose.local.yaml` | Chạy cả hệ thống trên một máy, có PostgreSQL và đăng nhập giả |
 

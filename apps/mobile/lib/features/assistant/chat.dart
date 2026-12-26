@@ -7,6 +7,7 @@ import '../../core/changes.dart';
 import '../../core/data.dart';
 import '../../core/ids.dart';
 import '../../core/models.dart';
+import '../../core/session.dart';
 import '../../core/sse.dart';
 
 /// Path of the conversation.
@@ -140,6 +141,18 @@ class Chat extends Notifier<LiveTurn?> {
     } on Exception {
       // Without the saved messages the finished turn simply stays on screen.
     }
+  }
+
+  /// Deletes the whole conversation, also the copies kept on the phone.
+  Future<void> clear() async {
+    if (isRunning) return;
+    final words = ref.read(l10nProvider).t('ai.cleared');
+    final reply = await ref.read(changesProvider).run((api) async {
+      final reply = await api.delete(messagesPath);
+      await ref.read(cacheProvider).forget(messagesPath);
+      return reply;
+    }, done: (_) => words);
+    if (reply != null && ref.mounted) state = null;
   }
 
   /// Asks the server to stop the current answer.
