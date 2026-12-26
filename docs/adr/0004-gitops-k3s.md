@@ -29,3 +29,4 @@ Namespace là `simo`, thay thẳng app cũ. Database cũ đổi tên thành `sim
 - `simo.giakiet.io.vn` cho web và API của web, `simo-api.giakiet.io.vn` cho app điện thoại. Cả hai trỏ vào địa chỉ Tailscale, nên chỉ thiết bị trong Tailscale vào được.
 - CronJob sao lưu nằm ở `homeserver`, khác máy với database.
 - Chung PostgreSQL nên sự cố hay lần nâng cấp của nó ảnh hưởng cả Simo.
+- `web` và `server` chạy trên máy arm64 của database. Đặt ở `homeserver` thì mỗi truy vấn mất khoảng 100 ms đường truyền. Vì vậy CI build image cho cả amd64 và arm64.
