@@ -1,10 +1,11 @@
-import { ChartNoAxesColumn, Mic, RefreshCw, Search, Sparkles, Square, Target, User, Utensils, X } from 'lucide-react'
+import { ChartNoAxesColumn, Mic, Search, Sparkles, Square, Target, Trash2, User, Utensils, X } from 'lucide-react'
 import { Fragment, useCallback, useDeferredValue, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
-import { ApiError, api } from '../../api/client.ts'
+import { ApiError } from '../../api/client.ts'
 import type { ChatCard } from '../../api/types.ts'
 import { useAction } from '../../lib/action.ts'
 import { todayIn } from '../../lib/dates.ts'
 import { isTextKey, useLocale, type TextKey } from '../../lib/locale.ts'
+import { ask as askSure } from '../../ui/confirm.ts'
 import { Button, IconButton } from '../../ui/controls.tsx'
 import { Empty, Load, PageHeader } from '../../ui/layout.tsx'
 import { showToast } from '../../ui/toast.ts'
@@ -26,7 +27,7 @@ export function AssistantPage() {
   const [searching, setSearching] = useState(false)
   const [search, setSearch] = useState('')
   const deferred = useDeferredValue(search.trim())
-  const { history, messages, live, ask, stop } = useChat(searching ? deferred : '')
+  const { history, messages, live, ask, clear, stop, rememberedFrom } = useChat(searching ? deferred : '')
   const [text, setText] = useState('')
   const bottom = useRef<HTMLDivElement>(null)
   const running = live !== null && !live.ended
@@ -43,7 +44,9 @@ export function AssistantPage() {
     setText('')
     void ask(trimmed)
   }
-  const reset = () => run(() => api.post('/ai/context/reset'), { done: t('ai.restarted') })
+  const askClear = async () => {
+    if (await askSure({ title: t('ai.clearAsk'), text: t('ai.clearText'), yes: t('common.delete') })) await run(clear, { done: t('ai.cleared') })
+  }
 
   // Follow the answer while it grows, but do not pull back someone reading older messages.
   const last = messages.at(-1)?.id
@@ -70,7 +73,7 @@ export function AssistantPage() {
             ) : (
               <IconButton icon={Search} label={t('ai.search')} onClick={() => setSearching(true)} />
             )}
-            <Button kind="soft" icon={RefreshCw} disabled={running} onClick={reset}>{t('ai.restart')}</Button>
+            {(messages.length > 0 || live) && <IconButton icon={Trash2} label={t('ai.clear')} disabled={running} onClick={() => void askClear()} />}
           </>
         )}
       </PageHeader>
@@ -89,6 +92,7 @@ export function AssistantPage() {
                   return (
                     <Fragment key={message.id}>
                       {(!previous || todayIn(timezone, new Date(previous.created_at)) !== day) && <DayLine text={dayTitle(day)} />}
+                      {message.id === rememberedFrom && <DayLine text={t('ai.remembers')} accent />}
                       {message.role === 'user' ? <Question text={message.content} /> : <Answer text={message.content} cards={message.cards} actions={actions} note={message.status === 'failed' ? t(message.cards.length ? 'ai.partial' : 'ai.failed') : message.status === 'cancelled' ? t('ai.stopped') : undefined} working={message.status === 'running'} />}
                     </Fragment>
                   )
@@ -136,8 +140,8 @@ export function AssistantPage() {
   )
 }
 
-function DayLine({ text }: { text: string }) {
-  return <div className="flex items-center gap-4 text-sm text-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">{text}</div>
+function DayLine({ text, accent = false }: { text: string; accent?: boolean }) {
+  return <div className={`flex items-center gap-4 text-sm before:h-px before:flex-1 after:h-px after:flex-1 ${accent ? 'text-brand before:bg-brand after:bg-brand' : 'text-muted before:bg-line after:bg-line'}`}>{text}</div>
 }
 
 function Question({ text }: { text: string }) {

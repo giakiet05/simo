@@ -305,9 +305,11 @@ CREATE INDEX change_sets_created_idx ON change_sets (created_at);
 -- AI module. Nothing outside the module reads or references these tables.
 -- ---------------------------------------------------------------------------
 
-CREATE TABLE ai_contexts (
+-- Deleting the chat must not hand out a new daily allowance.
+CREATE TABLE ai_deleted_usage (
     user_id    UUID PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
-    started_at TIMESTAMPTZ NOT NULL DEFAULT now()   -- older messages are not sent to the model
+    tokens     INTEGER NOT NULL,       -- used on the day of the last deletion, before it
+    deleted_at TIMESTAMPTZ NOT NULL
 );
 
 CREATE TABLE ai_messages (

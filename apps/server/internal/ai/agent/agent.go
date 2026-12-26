@@ -152,6 +152,12 @@ func (s *Service) Stop(ctx context.Context, a actor.Actor, id uuid.UUID) error {
 	return nil
 }
 
+// RememberedFrom returns the oldest question sent along with the next one, or nil when the
+// whole chat is.
+func (s *Service) RememberedFrom(ctx context.Context, a actor.Actor) (*uuid.UUID, error) {
+	return s.store.RememberedFrom(ctx, a, historyTurns)
+}
+
 // run is the state of one answer.
 type run struct {
 	service  *Service

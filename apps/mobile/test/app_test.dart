@@ -488,6 +488,44 @@ void main() {
       expect(find.text('Đã bỏ qua'), findsOneWidget);
     });
 
+    testWidgets('marks where the memory starts and deletes the chat after asking', (tester) async {
+      Json message(String id, String role, String content, String? replyTo) => {
+        'id': id,
+        'role': role,
+        'reply_to': replyTo,
+        'content': content,
+        'cards': <Object>[],
+        'status': 'done',
+        'created_at': '2026-12-20T03:00:00Z',
+      };
+      final server = FakeServer()
+        ..on('GET /ai/messages', {
+          'items': [
+            message('a2', 'assistant', 'Trả lời hai', 'q2'),
+            message('q2', 'user', 'Câu hai', null),
+            message('a1', 'assistant', 'Trả lời một', 'q1'),
+            message('q1', 'user', 'Câu một', null),
+          ],
+          'remembered_from': 'q2',
+        })
+        ..on('DELETE /ai/messages', {'deleted': true});
+      await startApp(tester, server);
+      await _tapIcon(tester, 'Trợ lý AI');
+      final line = tester.getCenter(find.text('AI nhớ từ đây')).dy;
+      expect(line, greaterThan(tester.getCenter(find.text('Trả lời một', findRichText: true)).dy));
+      expect(line, lessThan(tester.getCenter(find.text('Câu hai')).dy));
+
+      await _tapIcon(tester, 'Xóa đoạn chat');
+      expect(find.text('Xóa toàn bộ đoạn chat?'), findsOneWidget);
+      expect(server.requests.where((request) => request.call.startsWith('DELETE')), isEmpty);
+      server.on('GET /ai/messages', {'items': <Object>[], 'remembered_from': null});
+      await _tap(tester, 'Xóa');
+      expect(server.requests.where((request) => request.call == 'DELETE /ai/messages'), hasLength(1));
+      expect(find.text('Câu một'), findsNothing);
+      expect(find.text('Tôi có thể giúp gì cho bạn?'), findsOneWidget);
+      expect(find.byTooltip('Xóa đoạn chat'), findsNothing);
+    });
+
     testWidgets('an unsent question can be sent again with the same id', (tester) async {
       final server = FakeServer()
         ..on('GET /ai/messages', {'items': <Object>[]})

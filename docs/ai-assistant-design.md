@@ -91,7 +91,7 @@ type Result struct {
 |---|---|
 | `ai_messages` | Tin nhắn, vai trò, thẻ kết quả, thời gian |
 | `ai_actions` | Thao tác AI đề xuất hoặc đã làm: công cụ, tham số, trạng thái, liên kết tới `change_sets` để hoàn tác |
-| `ai_contexts` | Mốc "Bắt đầu lại" gần nhất của người dùng |
+| `ai_deleted_usage` | Token đã dùng trong ngày của đoạn chat đã xóa |
 
 Cột và ràng buộc đầy đủ: [database](database/README.md).
 
@@ -100,8 +100,9 @@ Cột và ràng buộc đầy đủ: [database](database/README.md).
 ## 3. Hội Thoại
 
 - **Một đoạn chat duy nhất**, chia theo ngày, tìm lại được. Web và điện thoại thấy cùng một lịch sử.
-- **Bối cảnh gửi cho model** gồm 10 lượt hỏi đáp gần nhất tính từ mốc "Bắt đầu lại", kèm tóm tắt kết quả công cụ của các lượt đó. Nhờ vậy câu nối tiếp như "còn tháng trước thì sao?" vẫn hiểu.
-- **"Bắt đầu lại"** chỉ xóa bối cảnh của AI, tin nhắn cũ vẫn còn.
+- **Bối cảnh gửi cho model** gồm 10 lượt hỏi đáp gần nhất, kèm tóm tắt kết quả công cụ của các lượt đó. Nhờ vậy câu nối tiếp như "còn tháng trước thì sao?" vẫn hiểu.
+- **Vạch "AI nhớ từ đây"** nằm trên lượt cũ nhất trong 10 lượt đó. Chưa quá 10 lượt thì không có vạch.
+- **Xóa đoạn chat** xóa hẳn mọi tin nhắn và thao tác đang chờ, sau khi hỏi xác nhận. Giao dịch đã ghi vẫn còn. Lượng token đã dùng trong ngày được giữ lại, để xóa chat không làm mới hạn mức.
 - **Dữ liệu nền** gửi kèm mỗi lượt: ngày giờ, danh sách ví, danh mục, người trong sổ nợ, mục tiêu. Số liệu chi tiết lấy qua công cụ, không nhồi sẵn vào prompt.
 - **Giọng nói** được chuyển thành chữ trên máy rồi gửi như tin thường.
 

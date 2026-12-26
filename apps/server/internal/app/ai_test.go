@@ -193,10 +193,60 @@ func TestAssistantRecordsAndUndoes(t *testing.T) {
 	}
 	assert.Contains(t, context.String(), "[now: undone]")
 
-	user.ok("POST", "/ai/context/reset", nil)
+	// Deleting the chat leaves nothing to remember, but keeps the recorded money.
+	user.ok("DELETE", "/ai/messages", nil)
+	assert.Equal(t, 0, user.count("/ai/messages"))
 	user.ask(newID(), "chào")
 	assert.Len(t, model.seen()[1].Messages, 4)
-	assert.Equal(t, 6, user.count("/ai/messages"))
+}
+
+func TestAssistantDeletesTheChat(t *testing.T) {
+	limited := testAI
+	limited.DailyTokens = 30
+	h, model := startAI(t, limited)
+	user, stranger := h.signIn("clear"), h.signIn("kept")
+	user.wallet("Tiền mặt", "0")
+	model.play(says("Chào."))
+	stranger.ask(newID(), "chào")
+	model.play(uses("transaction_create", object{"items": []object{{"amount": "5000"}}}), says("Đã ghi."))
+	card := find(t, user.ask(newID(), "5k"), "card")
+
+	user.ok("DELETE", "/ai/messages", nil)
+	assert.Equal(t, 0, user.count("/ai/messages"))
+	assert.Equal(t, 2, stranger.count("/ai/messages"))
+	assert.Equal(t, 1, user.count("/transactions"))
+	user.undo(card["undo_id"].(string))
+	assert.Equal(t, 0, user.count("/transactions"))
+
+	// 20 of 30 tokens were used before. Deleting again and again must not forget them.
+	user.ok("DELETE", "/ai/messages", nil)
+	model.play(says("Chào."))
+	user.ask(newID(), "chào")
+	user.ok("DELETE", "/ai/messages", nil)
+	assert.Equal(t, 429, user.send("POST", "/ai/messages", object{"id": newID(), "content": "nữa"}).Status)
+}
+
+func TestAssistantTellsWhereItsMemoryStarts(t *testing.T) {
+	h, model := startAI(t, testAI)
+	user := h.signIn("memory")
+	from := func() any { return user.ok("GET", "/ai/messages", nil)["remembered_from"] }
+	assert.Nil(t, from())
+	model.play(says("ok"))
+	var questions []string
+	for range 10 {
+		questions = append(questions, newID())
+		user.ask(questions[len(questions)-1], "hỏi "+strconv.Itoa(len(questions)))
+	}
+	assert.Nil(t, from(), "everything is remembered")
+	user.ask(newID(), "hỏi 11")
+	assert.Equal(t, questions[1], from())
+
+	// The next question really is sent with that one, and with nothing older.
+	model.play(says("ok"))
+	user.ask(newID(), "hỏi 12")
+	sent := model.seen()[0].Messages
+	assert.Equal(t, "hỏi 2", sent[2].Content)
+	assert.Equal(t, questions[2], from())
 }
 
 // TestAssistantRequestsShareTheirBeginning protects the discount for cached tokens: one
@@ -429,6 +479,7 @@ func TestAssistantTurnOutlivesTheConnection(t *testing.T) {
 	}
 	id, disconnect, finished := send()
 	user.fails("AI_BUSY", "POST", "/ai/messages", object{"id": newID(), "content": "câu khác"})
+	user.fails("AI_BUSY", "DELETE", "/ai/messages", nil)
 	disconnect()
 	<-finished
 	close(release)
