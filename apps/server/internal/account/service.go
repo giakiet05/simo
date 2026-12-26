@@ -16,11 +16,11 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"simo-online/server/internal/actor"
-	"simo-online/server/internal/apperr"
-	"simo-online/server/internal/events"
-	"simo-online/server/internal/opt"
-	"simo-online/server/internal/postgres"
+	"simo/server/internal/actor"
+	"simo/server/internal/apperr"
+	"simo/server/internal/events"
+	"simo/server/internal/opt"
+	"simo/server/internal/postgres"
 )
 
 const (

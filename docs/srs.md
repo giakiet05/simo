@@ -1,4 +1,4 @@
-# Yêu Cầu Phần Mềm: Simo Online
+# Yêu Cầu Phần Mềm: Simo
 
 - **Trạng thái**: Đã làm, khớp với code
 - **Ngày**: 2026-12-25

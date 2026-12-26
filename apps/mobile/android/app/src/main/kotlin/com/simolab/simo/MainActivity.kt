@@ -1,4 +1,4 @@
-package com.simolab.simo.online
+package com.simolab.simo
 
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine

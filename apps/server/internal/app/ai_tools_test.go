@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"simo-online/server/internal/ai/llm"
+	"simo/server/internal/ai/llm"
 )
 
 // TestEveryToolWorks calls each tool once with valid arguments, so a wrong wiring or a

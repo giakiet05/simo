@@ -1,4 +1,4 @@
--- Simo Online database schema, PostgreSQL 18.
+-- Simo database schema, PostgreSQL 18.
 -- Design reference for the first migration. Rationale and ERD: README.md in this folder.
 --
 -- Conventions

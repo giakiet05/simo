@@ -15,13 +15,13 @@ import (
 
 	"github.com/google/uuid"
 
-	"simo-online/server/internal/actor"
-	"simo-online/server/internal/ai/conversation"
-	"simo-online/server/internal/ai/llm"
-	"simo-online/server/internal/ai/tools"
-	"simo-online/server/internal/apperr"
-	"simo-online/server/internal/config"
-	"simo-online/server/internal/httpserver"
+	"simo/server/internal/actor"
+	"simo/server/internal/ai/conversation"
+	"simo/server/internal/ai/llm"
+	"simo/server/internal/ai/tools"
+	"simo/server/internal/apperr"
+	"simo/server/internal/config"
+	"simo/server/internal/httpserver"
 )
 
 const (

@@ -6,8 +6,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"simo-online/server/internal/apperr"
-	"simo-online/server/internal/calendar"
+	"simo/server/internal/apperr"
+	"simo/server/internal/calendar"
 )
 
 func date(t *testing.T, text string) calendar.Date {

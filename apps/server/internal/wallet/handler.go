@@ -3,9 +3,9 @@ package wallet
 import (
 	"github.com/gin-gonic/gin"
 
-	"simo-online/server/internal/calendar"
-	"simo-online/server/internal/httpserver"
-	"simo-online/server/internal/page"
+	"simo/server/internal/calendar"
+	"simo/server/internal/httpserver"
+	"simo/server/internal/page"
 )
 
 // Register adds the wallet, transfer and adjustment routes.

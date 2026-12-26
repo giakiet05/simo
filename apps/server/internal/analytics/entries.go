@@ -10,13 +10,13 @@ import (
 
 	"github.com/google/uuid"
 
-	"simo-online/server/internal/actor"
-	"simo-online/server/internal/apperr"
-	"simo-online/server/internal/calendar"
-	"simo-online/server/internal/category"
-	"simo-online/server/internal/fold"
-	"simo-online/server/internal/money"
-	"simo-online/server/internal/postgres"
+	"simo/server/internal/actor"
+	"simo/server/internal/apperr"
+	"simo/server/internal/calendar"
+	"simo/server/internal/category"
+	"simo/server/internal/fold"
+	"simo/server/internal/money"
+	"simo/server/internal/postgres"
 )
 
 const (

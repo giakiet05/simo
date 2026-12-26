@@ -6,10 +6,10 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
-	"simo-online/server/internal/actor"
-	"simo-online/server/internal/calendar"
-	"simo-online/server/internal/httpserver"
-	"simo-online/server/internal/money"
+	"simo/server/internal/actor"
+	"simo/server/internal/calendar"
+	"simo/server/internal/httpserver"
+	"simo/server/internal/money"
 )
 
 // limitInput is a body of the form {"amount": "5000000"}; null removes the limit.

@@ -1,4 +1,4 @@
--- Simo Online database schema, PostgreSQL 18.
+-- Simo database schema, PostgreSQL 18. On 17 the first migration adds uuidv7().
 -- The state after every file in apps/server/migrations. Rationale and ERD: README.md in this folder.
 --
 -- Conventions

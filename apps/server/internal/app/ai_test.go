@@ -18,8 +18,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"simo-online/server/internal/ai/llm"
-	"simo-online/server/internal/config"
+	"simo/server/internal/ai/llm"
+	"simo/server/internal/config"
 )
 
 // step scripts one model answer from the request it receives.
@@ -521,7 +521,7 @@ func TestServerWorksWithoutAssistant(t *testing.T) {
 // TestNothingDependsOnAI keeps the assistant removable: only the composition root may
 // import it.
 func TestNothingDependsOnAI(t *testing.T) {
-	const module = "simo-online/server/internal/"
+	const module = "simo/server/internal/"
 	err := filepath.WalkDir("..", func(path string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") {
 			return err

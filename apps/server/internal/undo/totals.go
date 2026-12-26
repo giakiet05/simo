@@ -6,9 +6,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"simo-online/server/internal/apperr"
-	"simo-online/server/internal/money"
-	"simo-online/server/internal/postgres"
+	"simo/server/internal/apperr"
+	"simo/server/internal/money"
+	"simo/server/internal/postgres"
 )
 
 // recordedSQL adds up everything a user has recorded, ignoring direction. A rule counts

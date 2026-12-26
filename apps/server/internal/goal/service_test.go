@@ -6,8 +6,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"simo-online/server/internal/calendar"
-	"simo-online/server/internal/money"
+	"simo/server/internal/calendar"
+	"simo/server/internal/money"
 )
 
 func TestMonthlyNeeded(t *testing.T) {

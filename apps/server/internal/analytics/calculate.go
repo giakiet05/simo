@@ -5,7 +5,7 @@ import (
 	"math/big"
 	"strings"
 
-	"simo-online/server/internal/apperr"
+	"simo/server/internal/apperr"
 )
 
 const (

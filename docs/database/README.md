@@ -2,7 +2,7 @@
 
 - **Trạng thái**: Đã làm, khớp với code
 - **Ngày**: 2026-12-25
-- **Hệ quản trị**: PostgreSQL 18
+- **Hệ quản trị**: PostgreSQL 17 trở lên. Bản 17 chưa có `uuidv7()`, migration đầu tiên tự tạo
 - **Schema đầy đủ**: [schema.sql](schema.sql), gồm 18 bảng và 5 view, là kết quả sau migration `0003`. Migration nằm ở `apps/server/migrations/`.
 
 ---

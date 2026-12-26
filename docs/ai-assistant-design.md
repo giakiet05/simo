@@ -2,7 +2,7 @@
 
 - **Trạng thái**: Đã làm, khớp với code
 - **Ngày**: 2026-12-25
-- **Phạm vi**: Module Trợ lý AI của Simo Online
+- **Phạm vi**: Module Trợ lý AI của Simo
 - **Yêu cầu**: [srs.md](srs.md), mục 5.11
 - **Giao diện**: [design/canvas](design/canvas/index.html), hàng "Trợ lý AI"
 - "Bản hiện tại" trong tài liệu này là app Simo cũ, repo `simo`

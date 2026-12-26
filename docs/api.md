@@ -1,4 +1,4 @@
-# API Simo Online
+# API Simo
 
 - **Trạng thái**: Đã làm, khớp với code
 - **Ngày**: 2026-12-25

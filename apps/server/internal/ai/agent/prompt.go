@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"strings"
 
-	"simo-online/server/internal/actor"
-	"simo-online/server/internal/ai/conversation"
-	"simo-online/server/internal/ai/llm"
-	"simo-online/server/internal/ai/tools"
+	"simo/server/internal/actor"
+	"simo/server/internal/ai/conversation"
+	"simo/server/internal/ai/llm"
+	"simo/server/internal/ai/tools"
 )
 
 // instructions never change between users or turns, so the provider can cache them.

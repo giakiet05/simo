@@ -13,8 +13,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
 
-	"simo-online/server/internal/postgres"
-	"simo-online/server/migrations"
+	"simo/server/internal/postgres"
+	"simo/server/migrations"
 )
 
 // Open creates a database on the server named by TEST_DATABASE_URL and drops it when

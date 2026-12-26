@@ -29,5 +29,5 @@ jobs:
       build-compose-file: deploy/compose.build.yaml
       deploy: gitops
       gitops-repo: giakiet05/k3s-infra
-      gitops-path: apps/simo-online
+      gitops-path: apps/simo
     secrets: inherit

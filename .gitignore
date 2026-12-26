@@ -14,7 +14,7 @@ GoogleService-Info.plist
 secret/
 secrets/
 kubeconfig*
-simo-online.env
+simo.env
 
 # Android signing and machine paths
 *.jks

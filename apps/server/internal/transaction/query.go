@@ -9,11 +9,11 @@ import (
 
 	"github.com/google/uuid"
 
-	"simo-online/server/internal/actor"
-	"simo-online/server/internal/apperr"
-	"simo-online/server/internal/calendar"
-	"simo-online/server/internal/page"
-	"simo-online/server/internal/postgres"
+	"simo/server/internal/actor"
+	"simo/server/internal/apperr"
+	"simo/server/internal/calendar"
+	"simo/server/internal/page"
+	"simo/server/internal/postgres"
 )
 
 const columnsSQL = `SELECT t.id, t.kind, t.amount, t.formula, t.note, t.wallet_id, w.name AS wallet_name, w.icon AS wallet_icon,

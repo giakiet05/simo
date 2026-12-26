@@ -8,13 +8,13 @@ import (
 
 	"github.com/google/uuid"
 
-	"simo-online/server/internal/actor"
-	"simo-online/server/internal/apperr"
-	"simo-online/server/internal/calendar"
-	"simo-online/server/internal/money"
-	"simo-online/server/internal/opt"
-	"simo-online/server/internal/postgres"
-	"simo-online/server/internal/undo"
+	"simo/server/internal/actor"
+	"simo/server/internal/apperr"
+	"simo/server/internal/calendar"
+	"simo/server/internal/money"
+	"simo/server/internal/opt"
+	"simo/server/internal/postgres"
+	"simo/server/internal/undo"
 )
 
 const maxNote = 500

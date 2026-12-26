@@ -9,8 +9,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"simo-online/server/internal/postgres"
-	"simo-online/server/internal/testdb"
+	"simo/server/internal/postgres"
+	"simo/server/internal/testdb"
 )
 
 //go:embed testdata/old_schema.sql

@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"simo-online/server/internal/calendar"
-	"simo-online/server/internal/category"
-	"simo-online/server/internal/fold"
-	"simo-online/server/internal/money"
+	"simo/server/internal/calendar"
+	"simo/server/internal/category"
+	"simo/server/internal/fold"
+	"simo/server/internal/money"
 )
 
 const (

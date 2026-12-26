@@ -8,9 +8,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"simo-online/server/internal/calendar"
-	"simo-online/server/internal/money"
-	"simo-online/server/internal/recurring"
+	"simo/server/internal/calendar"
+	"simo/server/internal/money"
+	"simo/server/internal/recurring"
 )
 
 const million = 1_000_000
