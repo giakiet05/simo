@@ -27,6 +27,8 @@ type OpenAI struct {
 	effort  string
 	client  *http.Client
 	backoff time.Duration
+	// marks sends cache breakpoints. Other servers with this API may refuse the field.
+	marks bool
 }
 
 // NewOpenAI creates the adapter. effort may be empty for models without reasoning.
@@ -34,7 +36,10 @@ func NewOpenAI(baseURL, apiKey, model, effort string) *OpenAI {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.MaxIdleConnsPerHost = 32
 	transport.ResponseHeaderTimeout = 45 * time.Second
-	return &OpenAI{baseURL: baseURL, apiKey: apiKey, model: model, effort: effort, client: &http.Client{Transport: transport}, backoff: 500 * time.Millisecond}
+	return &OpenAI{
+		baseURL: baseURL, apiKey: apiKey, model: model, effort: effort, client: &http.Client{Transport: transport},
+		backoff: 500 * time.Millisecond, marks: strings.HasPrefix(baseURL, "https://api.openai.com/"),
+	}
 }
 
 type wireFunction struct {
@@ -51,9 +56,19 @@ type wireCall struct {
 
 type wireMessage struct {
 	Role       string     `json:"role"`
-	Content    string     `json:"content"`
+	Content    any        `json:"content"` // a string, or []wirePart to mark a cache breakpoint
 	ToolCalls  []wireCall `json:"tool_calls,omitempty"`
 	ToolCallID string     `json:"tool_call_id,omitempty"`
+}
+
+type wirePart struct {
+	Type       string         `json:"type"`
+	Text       string         `json:"text"`
+	Breakpoint wireBreakpoint `json:"prompt_cache_breakpoint"`
+}
+
+type wireBreakpoint struct {
+	Mode string `json:"mode"`
 }
 
 type wireChunk struct {
@@ -65,6 +80,10 @@ type wireChunk struct {
 	} `json:"choices"`
 	Usage *struct {
 		TotalTokens int `json:"total_tokens"`
+		Prompt      struct {
+			Cached int `json:"cached_tokens"`
+			Stored int `json:"cache_write_tokens"`
+		} `json:"prompt_tokens_details"`
 	} `json:"usage"`
 	Error *struct {
 		Message string `json:"message"`
@@ -112,6 +131,9 @@ func (o *OpenAI) encode(request Request) ([]byte, error) {
 	messages := make([]wireMessage, len(request.Messages))
 	for index, message := range request.Messages {
 		messages[index] = wireMessage{Role: message.Role, Content: message.Content, ToolCallID: message.ToolCallID}
+		if message.Reusable && o.marks {
+			messages[index].Content = []wirePart{{Type: "text", Text: message.Content, Breakpoint: wireBreakpoint{Mode: "explicit"}}}
+		}
 		for _, call := range message.ToolCalls {
 			messages[index].ToolCalls = append(messages[index].ToolCalls, wireCall{
 				ID: call.ID, Type: "function", Function: wireFunction{Name: call.Name, Arguments: string(call.Arguments)},
@@ -132,6 +154,9 @@ func (o *OpenAI) encode(request Request) ([]byte, error) {
 			}}
 		}
 		body["tools"] = tools
+		if request.AnswerOnly {
+			body["tool_choice"] = "none"
+		}
 	}
 	payload, err := json.Marshal(body)
 	if err != nil {
@@ -188,7 +213,7 @@ func decode(body io.Reader, onText func(string)) (Response, error) {
 			return result, fmt.Errorf("model provider: %s", chunk.Error.Message)
 		}
 		if chunk.Usage != nil {
-			result.Tokens = chunk.Usage.TotalTokens
+			result.Tokens, result.Cached, result.Stored = chunk.Usage.TotalTokens, chunk.Usage.Prompt.Cached, chunk.Usage.Prompt.Stored
 		}
 		for _, choice := range chunk.Choices {
 			if choice.Delta.Content != "" {

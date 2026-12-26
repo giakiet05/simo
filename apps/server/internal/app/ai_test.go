@@ -195,8 +195,33 @@ func TestAssistantRecordsAndUndoes(t *testing.T) {
 
 	user.ok("POST", "/ai/context/reset", nil)
 	user.ask(newID(), "chào")
-	assert.Len(t, model.seen()[1].Messages, 3)
+	assert.Len(t, model.seen()[1].Messages, 4)
 	assert.Equal(t, 6, user.count("/ai/messages"))
+}
+
+// TestAssistantRequestsShareTheirBeginning protects the discount for cached tokens: one
+// changing word at the start would make every question pay the full price again.
+func TestAssistantRequestsShareTheirBeginning(t *testing.T) {
+	h, model := startAI(t, testAI)
+	ask := func(user client) llm.Request {
+		model.play(says("ok"))
+		user.ask(newID(), "hỏi")
+		return model.seen()[0]
+	}
+	first, second := h.signIn("first"), h.signIn("second")
+	first.wallet("Tiền mặt", "0")
+	before := ask(first)
+	first.spend("10000", "x", nil)
+	after, other := ask(first), ask(second)
+
+	assert.Equal(t, before.Messages[:2], after.Messages[:2])
+	assert.True(t, before.Messages[0].Reusable && before.Messages[1].Reusable)
+	assert.Equal(t, before.Messages[0], other.Messages[0])
+	assert.Equal(t, before.Tools, other.Tools)
+	for _, message := range before.Messages[:2] {
+		assert.NotContains(t, message.Content, "Now:")
+	}
+	assert.Contains(t, after.Messages[len(after.Messages)-2].Content, "Now:")
 }
 
 func TestAssistantAsksBeforeDeleting(t *testing.T) {
@@ -355,14 +380,16 @@ func TestAssistantStopsAtTheRoundLimit(t *testing.T) {
 	h, model := startAI(t, testAI)
 	user := h.signIn("loop")
 	model.play(func(ctx context.Context, request llm.Request) (llm.Response, error) {
-		if request.Tools == nil {
+		if request.AnswerOnly {
 			return says("Chưa xong hết.")(ctx, request)
 		}
 		return uses("wallet_view", object{"show": false})(ctx, request)
 	})
 	events := user.ask(newID(), "lặp")
 	assert.Equal(t, "done", events[len(events)-1].Name)
-	assert.Len(t, model.seen(), 8)
+	requests := model.seen()
+	require.Len(t, requests, 8)
+	assert.Equal(t, requests[0].Tools, requests[7].Tools)
 }
 
 func TestAssistantFailureKeepsFinishedWork(t *testing.T) {

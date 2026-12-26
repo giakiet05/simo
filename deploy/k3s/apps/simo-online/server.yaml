@@ -68,7 +68,7 @@ spec:
                   key: AI_API_KEY
                   optional: true
             - name: AI_MODEL
-              value: gpt-5.6-luna
+              value: gpt-6-luna
             - name: AI_REASONING_EFFORT
               value: none
             - name: AI_DAILY_TOKENS

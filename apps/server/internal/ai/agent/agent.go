@@ -161,6 +161,8 @@ type run struct {
 	progress conversation.Progress
 	touched  int
 	calls    int
+	cached   int               // tokens read from the provider's prompt cache
+	stored   int               // tokens written to it
 	finished map[string]string // results of changes already made, by tool and arguments
 }
 
@@ -190,7 +192,7 @@ func (s *Service) answer(ctx context.Context, a actor.Actor, reply conversation.
 	}
 	// Tool names, sizes and timing only: never what the user wrote or any amount.
 	slog.Info("assistant turn", "user_id", a.ID(), "message_id", reply.ID, "status", r.progress.Status,
-		"tool_calls", r.calls, "tokens", r.progress.Tokens, "duration_ms", time.Since(started).Milliseconds())
+		"tool_calls", r.calls, "tokens", r.progress.Tokens, "cached_tokens", r.cached, "stored_tokens", r.stored, "duration_ms", time.Since(started).Milliseconds())
 	s.mu.Lock()
 	delete(s.running, reply.ID)
 	s.mu.Unlock()
@@ -217,17 +219,19 @@ func (r *run) loop(ctx context.Context, question string) (err error) {
 	for round := 1; ; round++ {
 		request := llm.Request{Messages: messages, Tools: r.service.specs}
 		if round == maxRounds || r.calls >= maxCallsPerTurn {
-			// Without tools the model has to say what it managed to do.
-			request.Tools = nil
+			// Without tool calls the model has to say what it managed to do.
+			request.AnswerOnly = true
 			request.Messages = append(messages, llm.Message{Role: llm.System,
 				Content: "The limit for this turn is reached. Tell the user exactly what was done and what was not."})
 		}
 		response, err := r.service.model.Complete(ctx, request, r.text())
 		r.progress.Tokens += response.Tokens
+		r.cached += response.Cached
+		r.stored += response.Stored
 		if err != nil {
 			return err
 		}
-		if len(response.ToolCalls) == 0 || request.Tools == nil {
+		if len(response.ToolCalls) == 0 || request.AnswerOnly {
 			return nil
 		}
 		messages = append(messages, llm.Message{Role: llm.Assistant, Content: response.Content, ToolCalls: response.ToolCalls})
