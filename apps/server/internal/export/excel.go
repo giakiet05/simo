@@ -6,7 +6,7 @@ import (
 
 	"github.com/xuri/excelize/v2"
 
-	"simo-online/server/internal/money"
+	"simo/server/internal/money"
 )
 
 // renderExcel writes two sheets: a summary by category and every entry.

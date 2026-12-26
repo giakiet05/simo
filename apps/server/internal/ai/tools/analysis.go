@@ -5,9 +5,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"simo-online/server/internal/actor"
-	"simo-online/server/internal/analytics"
-	"simo-online/server/internal/calendar"
+	"simo/server/internal/actor"
+	"simo/server/internal/analytics"
+	"simo/server/internal/calendar"
 )
 
 // statsInput is the argument of stats_query.

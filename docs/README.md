@@ -1,4 +1,4 @@
-# Tài liệu Simo Online
+# Tài liệu Simo
 
 | Tài liệu | Nội dung |
 |---|---|

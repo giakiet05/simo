@@ -1,4 +1,4 @@
-# Yêu Cầu Phần Mềm: Simo Online
+# Yêu Cầu Phần Mềm: Simo
 
 - **Trạng thái**: Đã làm, khớp với code
 - **Ngày**: 2026-12-25
@@ -271,8 +271,8 @@ Danh sách công cụ, công thức và API nằm ở [ai-assistant-design.md](a
 | FR-AI-08 | Thử giả định mà không ghi vào dữ liệu, tính toán số học. | AIThu | Mới |
 | FR-AI-09 | Chỉ ra khoản lớn bất thường, nghi ghi trùng và khoản nên đặt định kỳ. | AIDeY | Mới |
 | FR-AI-10 | Mọi con số trong câu trả lời lấy từ kết quả tính của server. | | Mới |
-| FR-AI-11 | Một đoạn chat duy nhất, chung cho điện thoại và web, tìm lại được. AI nhớ 10 lượt hỏi đáp gần nhất. | TroLy | Đổi |
-| FR-AI-12 | "Bắt đầu lại" xóa bối cảnh của AI, giữ nguyên tin nhắn. | TroLy, AIDang | Đổi |
+| FR-AI-11 | Một đoạn chat duy nhất, chung cho điện thoại và web, tìm lại được. AI nhớ 10 lượt hỏi đáp gần nhất, có vạch "AI nhớ từ đây" ở lượt cũ nhất còn nhớ. | TroLy | Đổi |
+| FR-AI-12 | Xóa toàn bộ đoạn chat, có hỏi xác nhận, không hoàn tác được. Dữ liệu AI đã ghi vẫn còn. | TroLy, AIDang | Đổi |
 | FR-AI-13 | Hiện việc đang làm, cho dừng giữa chừng. Lưu được một phần thì nói rõ phần nào và cho thử lại. | AIDang | Đổi |
 
 ### 5.12. Trạng thái chung

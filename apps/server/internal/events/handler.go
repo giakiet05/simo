@@ -8,7 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"simo-online/server/internal/httpserver"
+	"simo/server/internal/httpserver"
 )
 
 const heartbeatInterval = 25 * time.Second

@@ -1,0 +1,245 @@
+{
+  "version": 1,
+  "app": "simo",
+  "app_version": "1.0.0",
+  "exported_at": "2026-01-10T08:00:00.123456",
+  "data": {
+    "settings": {
+      "currency": "VND",
+      "language": "vi",
+      "theme": "dark",
+      "monthly_budget": 2000.0
+    },
+    "wallets": [
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "name": "Tiền mặt",
+        "type": "cash",
+        "initial_balance": 1000.0,
+        "current_balance": 1005.5,
+        "color": "#10B981",
+        "icon": "money",
+        "currency": null,
+        "is_default": 0,
+        "exclude_from_total": 0,
+        "priority": 1,
+        "synced": 0,
+        "created_at": "2026-01-10T08:00:00.123456",
+        "updated_at": "2026-01-10T08:00:00.123456"
+      },
+      {
+        "id": "10000000-0000-0000-0000-000000000002",
+        "name": "Ngân hàng",
+        "type": "bank",
+        "initial_balance": 5000.0,
+        "current_balance": 1.0,
+        "color": "#FF2196F3",
+        "icon": "account_balance",
+        "currency": "VND",
+        "is_default": 1,
+        "exclude_from_total": 1,
+        "priority": 2,
+        "synced": 0,
+        "created_at": "2026-01-10T08:00:00.123456",
+        "updated_at": "2026-01-10T08:00:00.123456"
+      }
+    ],
+    "categories": [
+      {
+        "id": "food-old",
+        "cloud_id": null,
+        "name": "Ăn uống",
+        "type": "expense",
+        "icon": "restaurant",
+        "color": "#FFE0531A",
+        "budget_limit": null,
+        "synced": 0,
+        "created_at": "2026-01-10T08:00:00.123456",
+        "updated_at": "2026-01-10T08:00:00.123456"
+      },
+      {
+        "id": "sys_loan_lend",
+        "cloud_id": null,
+        "name": "Cho vay",
+        "type": "expense",
+        "icon": "x",
+        "color": "#FF0000",
+        "budget_limit": null,
+        "synced": 0,
+        "created_at": "2026-01-10T08:00:00.123456",
+        "updated_at": "2026-01-10T08:00:00.123456"
+      }
+    ],
+    "category_monthly_budgets": [
+      {
+        "id": "b2",
+        "category_id": "food-old",
+        "year": 2026,
+        "month": 2,
+        "amount": 300.0,
+        "created_at": "2026-01-10T08:00:00.123456",
+        "updated_at": "2026-01-10T08:00:00.123456"
+      },
+      {
+        "id": "b1",
+        "category_id": "food-old",
+        "year": 2026,
+        "month": 1,
+        "amount": 300.0,
+        "created_at": "2026-01-10T08:00:00.123456",
+        "updated_at": "2026-01-10T08:00:00.123456"
+      }
+    ],
+    "monthly_budgets": [
+      {
+        "id": "m1",
+        "year": 2026,
+        "month": 1,
+        "amount": 2000.0,
+        "created_at": "2026-01-10T08:00:00.123456",
+        "updated_at": "2026-01-10T08:00:00.123456"
+      }
+    ],
+    "recurring_configs": [
+      {
+        "id": "rule-1",
+        "cloud_id": null,
+        "category_id": "food-old",
+        "wallet_id": "00000000-0000-4000-8000-000000000001",
+        "name": "Cơm",
+        "amount": 30.0,
+        "type": "expense",
+        "frequency": "weekly",
+        "interval": 1,
+        "day_of_week": null,
+        "days_of_week": "1,5",
+        "day_of_month": null,
+        "next_run": "2027-01-01T00:00:00.000",
+        "is_active": 1,
+        "synced": 0,
+        "created_at": "2026-01-10T08:00:00.123456",
+        "updated_at": "2026-01-10T08:00:00.123456"
+      }
+    ],
+    "transactions": [
+      {
+        "id": "30000000-0000-0000-0000-000000000001",
+        "cloud_id": null,
+        "wallet_id": "00000000-0000-4000-8000-000000000001",
+        "category_id": "food-old",
+        "recurring_config_id": "rule-1",
+        "amount": 44.5,
+        "formula": "40+4.5",
+        "note": "Cơm",
+        "tags": null,
+        "type": "expense",
+        "transaction_date": "2026-02-02T23:30:00.000",
+        "synced": 0,
+        "created_at": "2026-01-10T08:00:00.123456",
+        "updated_at": "2026-01-10T08:00:00.123456"
+      },
+      {
+        "id": "30000000-0000-0000-0000-000000000002",
+        "cloud_id": null,
+        "wallet_id": "10000000-0000-0000-0000-000000000002",
+        "category_id": null,
+        "recurring_config_id": null,
+        "amount": 9000.0,
+        "formula": null,
+        "note": "Lương",
+        "tags": null,
+        "type": "income",
+        "transaction_date": "2026-02-01",
+        "synced": 0,
+        "created_at": "2026-01-10T08:00:00.123456",
+        "updated_at": "2026-01-10T08:00:00.123456"
+      },
+      {
+        "id": "30000000-0000-0000-0000-000000000003",
+        "cloud_id": null,
+        "wallet_id": "10000000-0000-0000-0000-000000000002",
+        "category_id": "sys_loan_lend",
+        "recurring_config_id": null,
+        "amount": 200.0,
+        "formula": null,
+        "note": "Cho Nam mượn",
+        "tags": null,
+        "type": "expense",
+        "transaction_date": "2026-03-01T09:00:00.000",
+        "synced": 0,
+        "created_at": "2026-01-10T08:00:00.123456",
+        "updated_at": "2026-01-10T08:00:00.123456"
+      }
+    ],
+    "wallet_transfers": [
+      {
+        "id": "40000000-0000-0000-0000-000000000001",
+        "source_wallet_id": "10000000-0000-0000-0000-000000000002",
+        "destination_wallet_id": "00000000-0000-4000-8000-000000000001",
+        "amount": 50.0,
+        "fee": 0.0,
+        "transfer_date": "2026-02-10T18:30:00.000Z",
+        "note": null,
+        "synced": 0,
+        "created_at": "2026-01-10T08:00:00.123456"
+      }
+    ],
+    "loan_contacts": [
+      {
+        "id": "loan-1",
+        "cloud_id": null,
+        "contact_name": "Nam",
+        "type": "lent",
+        "total_amount": 200.0,
+        "remaining_amount": 200.0,
+        "status": "active",
+        "synced": 0,
+        "created_at": "2026-01-10T08:00:00.123456",
+        "updated_at": "2026-01-10T08:00:00.123456"
+      }
+    ],
+    "loan_transactions": [
+      {
+        "id": "entry-1",
+        "cloud_id": null,
+        "loan_id": "loan-1",
+        "amount": 200.0,
+        "type": "lent",
+        "date": "2026-03-01T09:00:00.000",
+        "due_date": null,
+        "note": "",
+        "synced": 0,
+        "created_at": "2026-01-10T08:00:00.123456",
+        "updated_at": "2026-01-10T08:00:00.123456"
+      }
+    ],
+    "saving_goals": [
+      {
+        "id": "goal-1",
+        "name": "Du lịch",
+        "target_amount": 1000.0,
+        "current_amount": 400.0,
+        "target_date": "2026-12-31T00:00:00.000",
+        "color": "#FF2196F3",
+        "icon": "flight",
+        "note": null,
+        "status": "active",
+        "synced": 0,
+        "created_at": "2026-01-10T08:00:00.123456",
+        "updated_at": "2026-01-10T08:00:00.123456"
+      }
+    ],
+    "saving_goal_logs": [
+      {
+        "id": "log-1",
+        "goal_id": "goal-1",
+        "amount": 400.0,
+        "type": "deposit",
+        "log_date": "2026-02-05T10:00:00.000",
+        "note": null,
+        "synced": 0,
+        "created_at": "2026-01-10T08:00:00.123456"
+      }
+    ]
+  }
+}

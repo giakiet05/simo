@@ -1,4 +1,4 @@
-// Package conversation stores the assistant's messages, pending actions and context.
+// Package conversation stores the assistant's messages and pending actions.
 package conversation
 
 import (
@@ -12,12 +12,12 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"simo-online/server/internal/actor"
-	"simo-online/server/internal/apperr"
-	"simo-online/server/internal/calendar"
-	"simo-online/server/internal/fold"
-	"simo-online/server/internal/page"
-	"simo-online/server/internal/postgres"
+	"simo/server/internal/actor"
+	"simo/server/internal/apperr"
+	"simo/server/internal/calendar"
+	"simo/server/internal/fold"
+	"simo/server/internal/page"
+	"simo/server/internal/postgres"
 )
 
 // Message states.
@@ -118,12 +118,8 @@ func (s *Store) Begin(ctx context.Context, a actor.Actor, id uuid.UUID, content 
 		if !postgres.NotFound(err) {
 			return err
 		}
-		busy, err := postgres.Scalar[bool](ctx, tx, `SELECT EXISTS (SELECT 1 FROM ai_messages WHERE user_id = $1 AND status = 'running')`, a.UserID)
-		if err != nil {
+		if err := requireIdle(ctx, tx, a); err != nil {
 			return err
-		}
-		if busy {
-			return apperr.New(apperr.AlreadyResponding, "The assistant is still answering.")
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO ai_messages (id, user_id, role, content) VALUES ($1, $2, 'user', $3)`, id, a.UserID, content); err != nil {
 			return fmt.Errorf("store question: %w", err)
@@ -163,7 +159,7 @@ func (s *Store) Recover(ctx context.Context) error {
 	return nil
 }
 
-// Turns returns the latest exchanges after the last "start over", oldest first.
+// Turns returns the latest exchanges, oldest first. RememberedFrom tells where they start.
 func (s *Store) Turns(ctx context.Context, a actor.Actor, before uuid.UUID, limit int) ([]Turn, error) {
 	type row struct {
 		Question    string
@@ -172,7 +168,7 @@ func (s *Store) Turns(ctx context.Context, a actor.Actor, before uuid.UUID, limi
 	}
 	rows, err := postgres.All[row](ctx, s.pool, `SELECT q.content AS question, r.content AS answer, r.tool_summary
 		FROM ai_messages r JOIN ai_messages q ON q.id = r.reply_to
-		WHERE r.user_id = $1 AND r.id <> $2 AND q.created_at > COALESCE((SELECT started_at FROM ai_contexts WHERE user_id = $1), '-infinity')
+		WHERE r.user_id = $1 AND r.id <> $2
 		ORDER BY r.created_at DESC LIMIT $3`, a.UserID, before, limit)
 	if err != nil {
 		return nil, err
@@ -298,19 +294,65 @@ func (s *Store) List(ctx context.Context, a actor.Actor, query string, request p
 	return messages, next, s.refresh(ctx, a.UserID, messages)
 }
 
-// Reset makes the model forget everything said before now. The messages stay.
-func (s *Store) Reset(ctx context.Context, a actor.Actor) error {
-	if _, err := s.pool.Exec(ctx, `INSERT INTO ai_contexts (user_id, started_at) VALUES ($1, now())
-		ON CONFLICT (user_id) DO UPDATE SET started_at = now()`, a.UserID); err != nil {
-		return fmt.Errorf("reset context: %w", err)
+// Clear deletes the whole chat. Changes the assistant made stay and can still be undone
+// elsewhere. It is refused while an answer is running, because that answer would have
+// nowhere to go.
+func (s *Store) Clear(ctx context.Context, a actor.Actor) error {
+	return postgres.InTx(ctx, s.pool, func(tx pgx.Tx) error {
+		// The same lock as Begin, so no answer can start halfway.
+		if _, err := tx.Exec(ctx, `SELECT 1 FROM users WHERE id = $1 FOR NO KEY UPDATE`, a.UserID); err != nil {
+			return fmt.Errorf("lock user: %w", err)
+		}
+		if err := requireIdle(ctx, tx, a); err != nil {
+			return err
+		}
+		used, err := tokensSince(ctx, tx, a, a.Today())
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO ai_deleted_usage (user_id, tokens, deleted_at) VALUES ($1, $2, $3)
+			ON CONFLICT (user_id) DO UPDATE SET tokens = excluded.tokens, deleted_at = excluded.deleted_at`, a.UserID, used, a.Now); err != nil {
+			return fmt.Errorf("keep token usage: %w", err)
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM ai_messages WHERE user_id = $1`, a.UserID); err != nil {
+			return fmt.Errorf("delete chat: %w", err)
+		}
+		return nil
+	})
+}
+
+// requireIdle refuses while an answer of the user is running.
+func requireIdle(ctx context.Context, tx pgx.Tx, a actor.Actor) error {
+	busy, err := postgres.Scalar[bool](ctx, tx, `SELECT EXISTS (SELECT 1 FROM ai_messages WHERE user_id = $1 AND status = 'running')`, a.UserID)
+	if err != nil {
+		return err
+	}
+	if busy {
+		return apperr.New(apperr.AlreadyResponding, "The assistant is still answering.")
 	}
 	return nil
 }
 
-// TokensSince sums model usage from a day on the user's calendar.
+// RememberedFrom returns the question that starts the latest limit exchanges, or nil when
+// there is nothing older than those.
+func (s *Store) RememberedFrom(ctx context.Context, a actor.Actor, limit int) (*uuid.UUID, error) {
+	ids, err := postgres.Column[uuid.UUID](ctx, s.pool, `SELECT reply_to FROM ai_messages
+		WHERE user_id = $1 AND role = 'assistant' ORDER BY created_at DESC OFFSET $2 LIMIT 2`, a.UserID, limit-1)
+	if err != nil || len(ids) < 2 {
+		return nil, err
+	}
+	return &ids[0], nil
+}
+
+// TokensSince sums model usage from a day on the user's calendar, deleted chats included.
 func (s *Store) TokensSince(ctx context.Context, a actor.Actor, day calendar.Date) (int, error) {
+	return tokensSince(ctx, s.pool, a, day)
+}
+
+func tokensSince(ctx context.Context, q postgres.Querier, a actor.Actor, day calendar.Date) (int, error) {
 	start := time.Date(day.Year(), day.Time().Month(), day.Day(), 0, 0, 0, 0, a.Location)
-	return postgres.Scalar[int](ctx, s.pool, `SELECT COALESCE(sum(tokens), 0) FROM ai_messages WHERE user_id = $1 AND created_at >= $2`, a.UserID, start)
+	return postgres.Scalar[int](ctx, q, `SELECT COALESCE((SELECT sum(tokens) FROM ai_messages WHERE user_id = $1 AND created_at >= $2), 0)
+		+ COALESCE((SELECT tokens FROM ai_deleted_usage WHERE user_id = $1 AND deleted_at >= $2), 0)`, a.UserID, start)
 }
 
 // AddAction records a finished change, or a proposal when changeSet is nil and status

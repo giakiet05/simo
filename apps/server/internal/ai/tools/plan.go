@@ -5,13 +5,13 @@ import (
 
 	"github.com/google/uuid"
 
-	"simo-online/server/internal/actor"
-	"simo-online/server/internal/apperr"
-	"simo-online/server/internal/debt"
-	"simo-online/server/internal/goal"
-	"simo-online/server/internal/money"
-	"simo-online/server/internal/recurring"
-	"simo-online/server/internal/transaction"
+	"simo/server/internal/actor"
+	"simo/server/internal/apperr"
+	"simo/server/internal/debt"
+	"simo/server/internal/goal"
+	"simo/server/internal/money"
+	"simo/server/internal/recurring"
+	"simo/server/internal/transaction"
 )
 
 // goalCard shows a deposit or withdrawal against the goal's progress.

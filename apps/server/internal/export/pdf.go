@@ -8,7 +8,7 @@ import (
 
 	"codeberg.org/go-pdf/fpdf"
 
-	"simo-online/server/internal/money"
+	"simo/server/internal/money"
 )
 
 //go:embed fonts/BeVietnamPro-Regular.ttf

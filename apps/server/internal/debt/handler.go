@@ -3,7 +3,7 @@ package debt
 import (
 	"github.com/gin-gonic/gin"
 
-	"simo-online/server/internal/httpserver"
+	"simo/server/internal/httpserver"
 )
 
 // Register adds the debt routes.

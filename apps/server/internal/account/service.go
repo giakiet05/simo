@@ -16,11 +16,11 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"simo-online/server/internal/actor"
-	"simo-online/server/internal/apperr"
-	"simo-online/server/internal/events"
-	"simo-online/server/internal/opt"
-	"simo-online/server/internal/postgres"
+	"simo/server/internal/actor"
+	"simo/server/internal/apperr"
+	"simo/server/internal/events"
+	"simo/server/internal/opt"
+	"simo/server/internal/postgres"
 )
 
 const (
@@ -290,7 +290,7 @@ func (s *Service) Wipe(ctx context.Context, a actor.Actor) error {
 		}
 		// Children first: only some references cascade.
 		for _, table := range []string{
-			"ai_messages", "ai_contexts", "change_sets", "transactions", "wallet_transfers", "wallet_adjustments",
+			"ai_messages", "ai_deleted_usage", "change_sets", "transactions", "wallet_transfers", "wallet_adjustments",
 			"debt_entries", "debt_people", "goal_entries", "goals", "quick_entries", "recurring_rules",
 			"category_limits", "categories", "wallets",
 		} {

@@ -18,8 +18,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"simo-online/server/internal/ai/llm"
-	"simo-online/server/internal/config"
+	"simo/server/internal/ai/llm"
+	"simo/server/internal/config"
 )
 
 // step scripts one model answer from the request it receives.
@@ -193,10 +193,85 @@ func TestAssistantRecordsAndUndoes(t *testing.T) {
 	}
 	assert.Contains(t, context.String(), "[now: undone]")
 
-	user.ok("POST", "/ai/context/reset", nil)
+	// Deleting the chat leaves nothing to remember, but keeps the recorded money.
+	user.ok("DELETE", "/ai/messages", nil)
+	assert.Equal(t, 0, user.count("/ai/messages"))
 	user.ask(newID(), "chào")
-	assert.Len(t, model.seen()[1].Messages, 3)
-	assert.Equal(t, 6, user.count("/ai/messages"))
+	assert.Len(t, model.seen()[1].Messages, 4)
+}
+
+func TestAssistantDeletesTheChat(t *testing.T) {
+	limited := testAI
+	limited.DailyTokens = 30
+	h, model := startAI(t, limited)
+	user, stranger := h.signIn("clear"), h.signIn("kept")
+	user.wallet("Tiền mặt", "0")
+	model.play(says("Chào."))
+	stranger.ask(newID(), "chào")
+	model.play(uses("transaction_create", object{"items": []object{{"amount": "5000"}}}), says("Đã ghi."))
+	card := find(t, user.ask(newID(), "5k"), "card")
+
+	user.ok("DELETE", "/ai/messages", nil)
+	assert.Equal(t, 0, user.count("/ai/messages"))
+	assert.Equal(t, 2, stranger.count("/ai/messages"))
+	assert.Equal(t, 1, user.count("/transactions"))
+	user.undo(card["undo_id"].(string))
+	assert.Equal(t, 0, user.count("/transactions"))
+
+	// 20 of 30 tokens were used before. Deleting again and again must not forget them.
+	user.ok("DELETE", "/ai/messages", nil)
+	model.play(says("Chào."))
+	user.ask(newID(), "chào")
+	user.ok("DELETE", "/ai/messages", nil)
+	assert.Equal(t, 429, user.send("POST", "/ai/messages", object{"id": newID(), "content": "nữa"}).Status)
+}
+
+func TestAssistantTellsWhereItsMemoryStarts(t *testing.T) {
+	h, model := startAI(t, testAI)
+	user := h.signIn("memory")
+	from := func() any { return user.ok("GET", "/ai/messages", nil)["remembered_from"] }
+	assert.Nil(t, from())
+	model.play(says("ok"))
+	var questions []string
+	for range 10 {
+		questions = append(questions, newID())
+		user.ask(questions[len(questions)-1], "hỏi "+strconv.Itoa(len(questions)))
+	}
+	assert.Nil(t, from(), "everything is remembered")
+	user.ask(newID(), "hỏi 11")
+	assert.Equal(t, questions[1], from())
+
+	// The next question really is sent with that one, and with nothing older.
+	model.play(says("ok"))
+	user.ask(newID(), "hỏi 12")
+	sent := model.seen()[0].Messages
+	assert.Equal(t, "hỏi 2", sent[2].Content)
+	assert.Equal(t, questions[2], from())
+}
+
+// TestAssistantRequestsShareTheirBeginning protects the discount for cached tokens: one
+// changing word at the start would make every question pay the full price again.
+func TestAssistantRequestsShareTheirBeginning(t *testing.T) {
+	h, model := startAI(t, testAI)
+	ask := func(user client) llm.Request {
+		model.play(says("ok"))
+		user.ask(newID(), "hỏi")
+		return model.seen()[0]
+	}
+	first, second := h.signIn("first"), h.signIn("second")
+	first.wallet("Tiền mặt", "0")
+	before := ask(first)
+	first.spend("10000", "x", nil)
+	after, other := ask(first), ask(second)
+
+	assert.Equal(t, before.Messages[:2], after.Messages[:2])
+	assert.True(t, before.Messages[0].Reusable && before.Messages[1].Reusable)
+	assert.Equal(t, before.Messages[0], other.Messages[0])
+	assert.Equal(t, before.Tools, other.Tools)
+	for _, message := range before.Messages[:2] {
+		assert.NotContains(t, message.Content, "Now:")
+	}
+	assert.Contains(t, after.Messages[len(after.Messages)-2].Content, "Now:")
 }
 
 func TestAssistantAsksBeforeDeleting(t *testing.T) {
@@ -287,6 +362,19 @@ func TestAssistantChangesTransfersWithOtherTransactions(t *testing.T) {
 	assert.Equal(t, 0, user.count("/transactions"))
 }
 
+func TestAssistantNamesUncategorizedInTheAppLanguage(t *testing.T) {
+	h, model := startAI(t, testAI)
+	user := h.signIn("unnamed")
+	user.wallet("Tiền mặt", "0")
+	user.spend("10000", "x", nil)
+	for language, want := range map[string]string{"vi": "Chưa phân loại", "en": "Uncategorized"} {
+		user.ok("PATCH", "/me", object{"language": language})
+		model.play(uses("stats_query", object{"show": true, "from": "2020-01-01", "to": "2030-01-01", "kind": "expense", "group_by": "category"}), says("ok"))
+		result := find(t, user.ask(newID(), "tiêu vào đâu"), "card")["payload"].(object)["result"].(object)
+		assert.Equal(t, want, items(object{"items": result["groups"]})[0]["key"])
+	}
+}
+
 func TestAssistantAdjustmentUsesTheShownBalance(t *testing.T) {
 	h, model := startAI(t, testAI)
 	user := h.signIn("adjust")
@@ -342,14 +430,16 @@ func TestAssistantStopsAtTheRoundLimit(t *testing.T) {
 	h, model := startAI(t, testAI)
 	user := h.signIn("loop")
 	model.play(func(ctx context.Context, request llm.Request) (llm.Response, error) {
-		if request.Tools == nil {
+		if request.AnswerOnly {
 			return says("Chưa xong hết.")(ctx, request)
 		}
 		return uses("wallet_view", object{"show": false})(ctx, request)
 	})
 	events := user.ask(newID(), "lặp")
 	assert.Equal(t, "done", events[len(events)-1].Name)
-	assert.Len(t, model.seen(), 8)
+	requests := model.seen()
+	require.Len(t, requests, 8)
+	assert.Equal(t, requests[0].Tools, requests[7].Tools)
 }
 
 func TestAssistantFailureKeepsFinishedWork(t *testing.T) {
@@ -389,6 +479,7 @@ func TestAssistantTurnOutlivesTheConnection(t *testing.T) {
 	}
 	id, disconnect, finished := send()
 	user.fails("AI_BUSY", "POST", "/ai/messages", object{"id": newID(), "content": "câu khác"})
+	user.fails("AI_BUSY", "DELETE", "/ai/messages", nil)
 	disconnect()
 	<-finished
 	close(release)
@@ -430,7 +521,7 @@ func TestServerWorksWithoutAssistant(t *testing.T) {
 // TestNothingDependsOnAI keeps the assistant removable: only the composition root may
 // import it.
 func TestNothingDependsOnAI(t *testing.T) {
-	const module = "simo-online/server/internal/"
+	const module = "simo/server/internal/"
 	err := filepath.WalkDir("..", func(path string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") {
 			return err

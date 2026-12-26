@@ -10,21 +10,24 @@ import (
 
 	"github.com/google/uuid"
 
-	"simo-online/server/internal/actor"
-	"simo-online/server/internal/apperr"
-	"simo-online/server/internal/calendar"
-	"simo-online/server/internal/category"
-	"simo-online/server/internal/fold"
-	"simo-online/server/internal/money"
-	"simo-online/server/internal/postgres"
+	"simo/server/internal/actor"
+	"simo/server/internal/apperr"
+	"simo/server/internal/calendar"
+	"simo/server/internal/category"
+	"simo/server/internal/fold"
+	"simo/server/internal/money"
+	"simo/server/internal/postgres"
 )
 
 const (
-	uncategorized = "Uncategorized"
-	maxGroups     = 60
+	maxGroups = 60
 	// Fewer days of history than this cannot support a forecast.
 	confidentDays = 14
 )
+
+// uncategorized names spending without a category, in the language of the app. The clients
+// draw category names of an analysis as they come.
+var uncategorized = map[string]string{"vi": "Chưa phân loại", "en": "Uncategorized"}
 
 // entry is one income or expense used in a calculation.
 type entry struct {
@@ -32,7 +35,7 @@ type entry struct {
 	Kind            string
 	Amount          money.Amount
 	CategoryID      *uuid.UUID
-	CategoryName    *string
+	CategoryName    string
 	WalletID        uuid.UUID
 	WalletName      string
 	OccurredOn      calendar.Date
@@ -41,23 +44,16 @@ type entry struct {
 	RecurringRuleID *uuid.UUID
 }
 
-func (e entry) category() string {
-	if e.CategoryName == nil {
-		return uncategorized
-	}
-	return *e.CategoryName
-}
-
 // entries loads everything that counts as income or expense in a period, oldest first.
 func (s *Service) entries(ctx context.Context, a actor.Actor, from, to calendar.Date) ([]entry, error) {
 	return postgres.All[entry](ctx, s.pool, `
-		SELECT t.id, t.kind, t.amount, t.category_id, c.name AS category_name, t.wallet_id, w.name AS wallet_name,
+		SELECT t.id, t.kind, t.amount, t.category_id, COALESCE(c.name, $4) AS category_name, t.wallet_id, w.name AS wallet_name,
 		       t.occurred_on, t.created_at, t.note, t.recurring_rule_id
 		FROM transactions t
 		JOIN wallets w ON w.id = t.wallet_id
 		LEFT JOIN categories c ON c.id = t.category_id
 		WHERE t.user_id = $1 AND t.occurred_on BETWEEN $2 AND $3
-		ORDER BY t.occurred_on, t.created_at`, a.UserID, from, to)
+		ORDER BY t.occurred_on, t.created_at`, a.UserID, from, to, uncategorized[a.Language])
 }
 
 // Query selects and groups entries for StatsQuery.
@@ -140,7 +136,7 @@ func (q Query) filter(all []entry) []entry {
 				return true
 			}
 		}
-		text := fold.String(item.Note + " " + item.category() + " " + item.WalletName)
+		text := fold.String(item.Note + " " + item.CategoryName + " " + item.WalletName)
 		return slices.ContainsFunc(words, func(word string) bool { return !strings.Contains(text, word) })
 	})
 }
@@ -192,7 +188,7 @@ func groupKey(item entry, by string) string {
 	case "wallet":
 		return item.WalletName
 	default:
-		return item.category()
+		return item.CategoryName
 	}
 }
 
@@ -295,7 +291,7 @@ func compare(current, previous []entry) Comparison {
 	differences := map[string]*Difference{}
 	add := func(items []entry, apply func(*Difference, money.Amount)) {
 		for _, item := range items {
-			name := item.category()
+			name := item.CategoryName
 			if differences[name] == nil {
 				differences[name] = &Difference{Name: name}
 			}

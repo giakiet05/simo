@@ -5,13 +5,13 @@ import (
 
 	"github.com/google/uuid"
 
-	"simo-online/server/internal/actor"
-	"simo-online/server/internal/analytics"
-	"simo-online/server/internal/calendar"
-	"simo-online/server/internal/category"
-	"simo-online/server/internal/money"
-	"simo-online/server/internal/page"
-	"simo-online/server/internal/transaction"
+	"simo/server/internal/actor"
+	"simo/server/internal/analytics"
+	"simo/server/internal/calendar"
+	"simo/server/internal/category"
+	"simo/server/internal/money"
+	"simo/server/internal/page"
+	"simo/server/internal/transaction"
 )
 
 const maxRows = 50

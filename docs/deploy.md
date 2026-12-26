@@ -2,41 +2,50 @@
 
 Gắn tag `v*` trên `main` là phát hành: CI đổi tag image trong `giakiet05/k3s-infra`, ArgoCD triển khai. Lý do ở [ADR 0004](adr/0004-gitops-k3s.md).
 
-## Lần đầu
+| Địa chỉ | Dùng cho |
+|---|---|
+| `https://simo.giakiet.io.vn` | Web, API của web ở `/api` |
+| `https://simo-api.giakiet.io.vn` | App điện thoại |
 
-1. **Google Cloud**: thêm `https://simo-online.giakiet.io.vn` vào *Authorized JavaScript origins* của client ID web.
-2. **GitHub, repo `simo`**:
-   - Secret `GITOPS_TOKEN`: fine-grained token, chỉ repo `k3s-infra`, quyền *Contents: Read and write*.
-   - Variable `API_URL` = `https://simo-online.giakiet.io.vn` và `GOOGLE_SERVER_CLIENT_ID` = client ID web, cho APK.
-   - Secret `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`. Thiếu thì APK ký bằng khóa tạm, không cập nhật đè được.
-3. **Secret trong cụm**: tạo tệp `simo-online.env` ngoài repo, gồm `POSTGRES_PASSWORD` (chỉ chữ và số, ví dụ từ `openssl rand -hex 24`, vì nó nằm trong địa chỉ database) và `AI_API_KEY` nếu dùng trợ lý.
+Cả hai chỉ mở được trong Tailscale. Manifest nằm ở `apps/simo` của `k3s-infra`.
 
-   ```bash
-   kubectl create namespace simo-online
-   kubectl -n simo-online create secret generic simo-online-secret --from-env-file=simo-online.env
-   ```
-
-   Cần thêm `ghcr-secret` để kéo image, giống namespace `simo`: `kubectl -n simo-online create secret docker-registry ghcr-secret --docker-server=ghcr.io ...` với token chỉ có `read:packages`.
-4. **Manifest**: chép `deploy/k3s/apps/simo-online` và `deploy/k3s/argocd-apps/simo-online.yaml` sang đúng chỗ trong `k3s-infra`, rồi đẩy lên. Từ đó `k3s-infra` là bản đúng, xóa `deploy/k3s` ở repo này.
-5. **Phát hành**: đẩy `main`, chờ pipeline xanh, gắn tag `v0.1.0`. Trước lúc này pod báo `ImagePullBackOff` là bình thường.
-
-Làm bước 4 trước bước 5: CI báo lỗi nếu `apps/simo-online` chưa có trong `k3s-infra`.
-
-## Những lần sau
+## Phát hành
 
 ```bash
-git tag v0.1.1
-git push origin v0.1.1
+git tag v2.0.1
+git push origin v2.0.1
 ```
 
-Thêm biến môi trường mới thì sửa cả `deploy/compose.yaml` lẫn `apps/simo-online/server.yaml` trong `k3s-infra`.
+Cần có trong repo `simo`:
+
+- Secret `GITOPS_TOKEN`: fine-grained token, chỉ repo `k3s-infra`, quyền *Contents: Read and write*. Thiếu nó thì sửa tay tag image trong `k3s-infra`.
+- Variable `API_URL` = `https://simo-api.giakiet.io.vn` và `GOOGLE_SERVER_CLIENT_ID` = client ID web, cho APK.
+- Secret `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`. Thiếu thì APK ký bằng khóa tạm, không cập nhật đè được.
+
+Thêm biến môi trường mới thì sửa cả `deploy/compose.yaml` lẫn `apps/simo/server.yaml` trong `k3s-infra`.
+
+## Dựng lại từ đầu
+
+1. **Google Cloud**: client ID web có `https://simo.giakiet.io.vn` trong *Authorized JavaScript origins*. Client ID Android cho gói `com.simolab.simo` với SHA-1 của khóa ký.
+2. **Database**: trong PostgreSQL chung (`postgres` ở namespace `infra`), tạo user `simo` và database `simo` thuộc user đó. Mật khẩu chỉ gồm chữ và số, ví dụ từ `openssl rand -hex 24`, vì nó nằm trong địa chỉ database.
+3. **Secret**: `simo-server-secret` trong namespace `simo`, gồm `POSTGRES_PASSWORD`, và `AI_API_KEY` nếu dùng trợ lý.
+4. **Manifest**: ArgoCD tự áp dụng `apps/simo`. Migration chạy khi server khởi động.
 
 ## Sao lưu
 
-CronJob `postgres-backup` chạy 2:30 mỗi đêm. Chạy thử:
+CronJob `simo-backup` chạy 2:30 mỗi đêm, giữ 30 ngày, ở `homeserver`. Chạy thử:
 
 ```bash
-kubectl -n simo-online create job --from=cronjob/postgres-backup backup-thu
+kubectl -n simo create job --from=cronjob/simo-backup backup-thu
 ```
 
-Bản sao nằm cùng máy với database, cần chép định kỳ sang máy khác. Khôi phục bằng `deploy/restore.sh` vào database trống.
+Khôi phục bằng `deploy/restore.sh` vào database trống.
+
+## Chuyển dữ liệu app cũ
+
+Đăng nhập app mới một lần, chưa tạo ví, rồi chạy với tệp sao lưu JSON của app cũ. Không có `-commit` thì chỉ chạy thử:
+
+```bash
+cd apps/server
+DATABASE_URL=... go run ./cmd/import-legacy -file simo_backup.json -email me@example.com
+```

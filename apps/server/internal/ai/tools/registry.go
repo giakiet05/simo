@@ -5,15 +5,15 @@ import (
 
 	"github.com/google/uuid"
 
-	"simo-online/server/internal/actor"
-	"simo-online/server/internal/analytics"
-	"simo-online/server/internal/category"
-	"simo-online/server/internal/debt"
-	"simo-online/server/internal/goal"
-	"simo-online/server/internal/recurring"
-	"simo-online/server/internal/transaction"
-	"simo-online/server/internal/undo"
-	"simo-online/server/internal/wallet"
+	"simo/server/internal/actor"
+	"simo/server/internal/analytics"
+	"simo/server/internal/category"
+	"simo/server/internal/debt"
+	"simo/server/internal/goal"
+	"simo/server/internal/recurring"
+	"simo/server/internal/transaction"
+	"simo/server/internal/undo"
+	"simo/server/internal/wallet"
 )
 
 // Services are the parts of the application the assistant can reach.

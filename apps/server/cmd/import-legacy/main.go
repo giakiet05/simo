@@ -1,7 +1,8 @@
-// Command import-legacy copies accounts from the database of the old Simo app.
+// Command import-legacy copies accounts from the old Simo app.
 //
-// It reads LEGACY_DATABASE_URL and writes to DATABASE_URL. Nothing is kept unless
-// -commit is given, and the old database is never changed.
+// It reads a JSON backup file, given with -file, or the old database at
+// LEGACY_DATABASE_URL, and writes to DATABASE_URL. Nothing is kept unless -commit is
+// given, and the source is never changed.
 package main
 
 import (
@@ -18,34 +19,30 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"simo-online/server/internal/legacy"
-	"simo-online/server/internal/postgres"
-	"simo-online/server/migrations"
+	"simo/server/internal/legacy"
+	"simo/server/internal/postgres"
+	"simo/server/migrations"
 )
 
 func main() {
-	email := flag.String("email", "", "copy only this account")
+	email := flag.String("email", "", "copy only this account; required with -file")
+	file := flag.String("file", "", "read this JSON backup file instead of the old database")
 	timezone := flag.String("timezone", "Asia/Ho_Chi_Minh", "time zone that turns old timestamps into days")
 	commit := flag.Bool("commit", false, "keep the result; without it this is a trial run")
 	flag.Parse()
-	if err := run(*email, *timezone, *commit); err != nil {
+	if err := run(*file, *email, *timezone, *commit); err != nil {
 		fmt.Fprintln(os.Stderr, "import failed:", err)
 		os.Exit(1)
 	}
 }
 
-// run connects to both databases, imports and prints a report for each account.
-func run(email, timezone string, commit bool) error {
+// run connects to the databases, imports and prints a report for each account.
+func run(file, email, timezone string, commit bool) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	if _, err := time.LoadLocation(timezone); err != nil {
 		return fmt.Errorf("unknown time zone: %w", err)
 	}
-	source, err := openSource(ctx)
-	if err != nil {
-		return err
-	}
-	defer source.Close()
 	target, err := postgres.Open(ctx, os.Getenv("DATABASE_URL"), 4)
 	if err != nil {
 		return fmt.Errorf("new database: %w", err)
@@ -54,7 +51,12 @@ func run(email, timezone string, commit bool) error {
 	if err := postgres.Migrate(ctx, target, migrations.Files); err != nil {
 		return err
 	}
-	reports, err := legacy.Import(ctx, source, target, email, timezone, commit)
+	var reports []legacy.Report
+	if file != "" {
+		reports, err = importFile(ctx, target, file, email, timezone, commit)
+	} else {
+		reports, err = importDatabase(ctx, target, email, timezone, commit)
+	}
 	for _, report := range reports {
 		print(report)
 	}
@@ -68,6 +70,32 @@ func run(email, timezone string, commit bool) error {
 		fmt.Println("\nTrial run: every balance matches and nothing was kept. Add -commit to keep it.")
 	}
 	return nil
+}
+
+// importFile copies the backup file at path into the account with this email.
+func importFile(ctx context.Context, target postgres.Pool, path, email, timezone string, commit bool) ([]legacy.Report, error) {
+	if email == "" {
+		return nil, errors.New("-file needs -email, a backup file names no account")
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("backup file: %w", err)
+	}
+	report, err := legacy.ImportBackup(ctx, target, raw, email, timezone, commit)
+	if err != nil {
+		return nil, err
+	}
+	return []legacy.Report{report}, nil
+}
+
+// importDatabase copies the accounts of the old database, or only the one with this email.
+func importDatabase(ctx context.Context, target postgres.Pool, email, timezone string, commit bool) ([]legacy.Report, error) {
+	source, err := openSource(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer source.Close()
+	return legacy.Import(ctx, source, target, email, timezone, commit)
 }
 
 // openSource opens the old database for reading only.

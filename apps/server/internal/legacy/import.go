@@ -1,5 +1,6 @@
-// Package legacy copies accounts from the database of the old Simo app. It runs once
-// per account, from cmd/import-legacy, and is not part of the server.
+// Package legacy copies accounts from the old Simo app, out of its server database or a
+// JSON backup file. It runs once per account, from cmd/import-legacy, and is not part of
+// the server.
 package legacy
 
 import (
@@ -14,10 +15,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"simo-online/server/internal/calendar"
-	"simo-online/server/internal/money"
-	"simo-online/server/internal/postgres"
-	"simo-online/server/internal/undo"
+	"simo/server/internal/calendar"
+	"simo/server/internal/money"
+	"simo/server/internal/postgres"
+	"simo/server/internal/undo"
 )
 
 const (
@@ -58,27 +59,36 @@ func Import(ctx context.Context, source, target postgres.Pool, email, timezone s
 	}
 	reports := []Report{}
 	for _, user := range users {
-		report := Report{Email: user.Email, Counts: map[string]int{}}
-		err := postgres.InTx(ctx, target, func(tx pgx.Tx) error {
-			data, err := read(ctx, source, user.ID, timezone)
-			if err != nil {
-				return fmt.Errorf("read old data: %w", err)
-			}
-			w := writer{ctx: ctx, tx: tx, timezone: timezone, user: user, data: data, report: &report}
-			if err := w.run(); err != nil {
-				return err
-			}
-			if !commit {
-				return errDryRun
-			}
-			return nil
-		})
-		if err != nil && !errors.Is(err, errDryRun) {
-			return reports, fmt.Errorf("%s was not changed: %w", user.Email, err)
+		report, err := importOne(ctx, target, user, timezone, commit, func() (oldData, error) { return read(ctx, source, user.ID, timezone) })
+		if err != nil {
+			return reports, err
 		}
 		reports = append(reports, report)
 	}
 	return reports, nil
+}
+
+// importOne copies one account in its own transaction. load returns its old data.
+func importOne(ctx context.Context, target postgres.Pool, user oldUser, timezone string, commit bool, load func() (oldData, error)) (Report, error) {
+	report := Report{Email: user.Email, Counts: map[string]int{}}
+	err := postgres.InTx(ctx, target, func(tx pgx.Tx) error {
+		data, err := load()
+		if err != nil {
+			return fmt.Errorf("read old data: %w", err)
+		}
+		w := writer{ctx: ctx, tx: tx, timezone: timezone, user: user, data: data, report: &report}
+		if err := w.run(); err != nil {
+			return err
+		}
+		if !commit {
+			return errDryRun
+		}
+		return nil
+	})
+	if err != nil && !errors.Is(err, errDryRun) {
+		return report, fmt.Errorf("%s was not changed: %w", user.Email, err)
+	}
+	return report, nil
 }
 
 // writer copies one account inside one transaction.

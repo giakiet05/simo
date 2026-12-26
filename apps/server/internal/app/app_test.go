@@ -19,8 +19,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"simo-online/server/internal/config"
-	"simo-online/server/internal/testdb"
+	"simo/server/internal/config"
+	"simo/server/internal/testdb"
 )
 
 // today is the current day of the default test user, who lives in Vietnam.
