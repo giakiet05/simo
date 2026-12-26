@@ -30,7 +30,7 @@ func spend(t *testing.T, on, name, note string, units int64) entry {
 	day := date(t, on)
 	id := uuid.NewSHA1(uuid.NameSpaceOID, []byte(name))
 	return entry{
-		ID: uuid.New(), Kind: "expense", Amount: vnd(units), CategoryID: &id, CategoryName: &name,
+		ID: uuid.New(), Kind: "expense", Amount: vnd(units), CategoryID: &id, CategoryName: name,
 		WalletName: "Cash", OccurredOn: day, CreatedAt: day.Time().Add(12 * time.Hour), Note: note,
 	}
 }

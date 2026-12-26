@@ -287,6 +287,19 @@ func TestAssistantChangesTransfersWithOtherTransactions(t *testing.T) {
 	assert.Equal(t, 0, user.count("/transactions"))
 }
 
+func TestAssistantNamesUncategorizedInTheAppLanguage(t *testing.T) {
+	h, model := startAI(t, testAI)
+	user := h.signIn("unnamed")
+	user.wallet("Tiền mặt", "0")
+	user.spend("10000", "x", nil)
+	for language, want := range map[string]string{"vi": "Chưa phân loại", "en": "Uncategorized"} {
+		user.ok("PATCH", "/me", object{"language": language})
+		model.play(uses("stats_query", object{"show": true, "from": "2020-01-01", "to": "2030-01-01", "kind": "expense", "group_by": "category"}), says("ok"))
+		result := find(t, user.ask(newID(), "tiêu vào đâu"), "card")["payload"].(object)["result"].(object)
+		assert.Equal(t, want, items(object{"items": result["groups"]})[0]["key"])
+	}
+}
+
 func TestAssistantAdjustmentUsesTheShownBalance(t *testing.T) {
 	h, model := startAI(t, testAI)
 	user := h.signIn("adjust")
