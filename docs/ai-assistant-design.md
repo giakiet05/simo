@@ -138,7 +138,7 @@ Mức độ:
 | Nhóm | Công cụ | Mức |
 |---|---|---|
 | Giao dịch | `transaction_create` (một hoặc nhiều khoản), `transaction_update` | Làm ngay |
-| | `transaction_delete` | Hỏi trước |
+| | `transaction_delete`, `receipt_create` (quét hóa đơn, sửa được trước khi lưu) | Hỏi trước |
 | Ví | `wallet_create`, `wallet_update`, `transfer_create`, `transfer_update` | Làm ngay |
 | | `wallet_adjust`, `wallet_adjustment_delete`, `wallet_delete`, `transfer_delete` | Hỏi trước |
 | Danh mục | `category_create`, `category_update` (gồm hạn mức) | Làm ngay |
@@ -172,7 +172,7 @@ Không có công cụ xóa toàn bộ dữ liệu, đăng xuất hay đổi tài
 | Xem | `overview`, `transactions`, `wallet`, `wallets`, `categories`, `limits`, `goals`, `debts`, `debt_person`, `recurring`, `quick_entries` |
 | Phân tích | `comparison`, `month_forecast`, `balance_forecast`, `goal_plan`, `scenario`, `anomalies`, `repetitions`, `calculation` |
 | Đã làm | Tên công cụ, ví dụ `transaction_create` |
-| Chờ xác nhận | `confirm`, kèm `operation` và `preview` |
+| Chờ xác nhận | `confirm` (kèm `operation` và `preview`), `receipt` (thẻ hóa đơn chia nhóm, sửa được trước khi lưu) |
 | Khác | `choices` (khớp nhiều mục, bấm để chọn, công cụ `choice_ask`), `screen` (mở màn hình), `export` (tải tệp) |
 
 ---
@@ -323,7 +323,7 @@ Giữ nguyên từ bản hiện tại: từ điển tiền ("k", "lít", "củ")
 ## 8. An Toàn Và Giới Hạn
 
 - **Khóa AI chỉ nằm ở server.** App không chứa khóa.
-- **Dữ liệu là dữ liệu, không phải lệnh.** Nội dung giao dịch và thông báo ngân hàng có thể chứa câu chữ lạ. Chúng được gửi cho model dưới dạng kết quả công cụ, và thao tác xóa vẫn cần người dùng xác nhận.
+- **Dữ liệu là dữ liệu, không phải lệnh.** Nội dung giao dịch, thông báo ngân hàng và chữ trong ảnh hóa đơn có thể chứa câu chữ lạ. Trong lượt có ảnh, mọi công cụ ghi ngoài `receipt_create` bị server từ chối. Ảnh không bao giờ được lưu vào database, ổ đĩa hay log và được xóa EXIF trước khi gửi sang model.
 - **Giới hạn mỗi lượt**: tối đa 8 vòng gọi công cụ và 60 giây. Chạm giới hạn thì nói rõ đã làm được gì, không báo "đã hoàn tất".
 - **Giới hạn mỗi người dùng**: số tin mỗi phút và lượng token mỗi ngày.
 - **Lỗi giữa chừng**: các thao tác đã xong vẫn được liệt kê kèm Hoàn tác.

@@ -2,7 +2,7 @@
 
 - **Mã tài liệu**: SRS-SIMO-003
 - **Ngày**: 2026-12-27
-- **Trạng thái**: Nghiệp vụ đã chốt, chờ duyệt bản vẽ. Chưa code
+- **Trạng thái**: Đã triển khai trên server, web và mobile; chờ đo thêm với hóa đơn thật
 - **Plan triển khai**: [receipt-scan-plan.md](receipt-scan-plan.md)
 - **Bản vẽ**: mục "Quét hóa đơn" trong [design/canvas/index.html](design/canvas/index.html)
 

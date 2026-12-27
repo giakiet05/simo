@@ -384,15 +384,16 @@ Danh sách công cụ và luật xác nhận: [ai-assistant-design.md](ai-assist
 | Lệnh | Đường dẫn | Việc | Yêu cầu |
 |---|---|---|---|
 | GET | `/ai/messages?cursor=&q=` | Lịch sử chat, tìm theo chữ, hạn mức còn lại | FR-AI-11, FR-AI-14 |
-| POST | `/ai/messages` | Gửi tin, trả lời dạng SSE | FR-AI-02, FR-AI-03, FR-AI-05, FR-AI-06, FR-AI-07, FR-AI-08, FR-AI-09, FR-AI-10 |
+| POST | `/ai/messages` | Gửi tin (có thể kèm ảnh hóa đơn), trả lời dạng SSE | FR-AI-02, FR-AI-03, FR-AI-05, FR-AI-06, FR-AI-07, FR-AI-08, FR-AI-09, FR-AI-10, FR-AI-15 |
 | POST | `/ai/messages/{id}/stop` | Dừng lượt đang chạy, giữ những gì đã làm | FR-AI-13 |
-| POST | `/ai/actions/{id}/confirm` | Đồng ý thao tác đang chờ | FR-AI-04 |
-| POST | `/ai/actions/{id}/cancel` | Bỏ thao tác đang chờ | FR-AI-04 |
+| POST | `/ai/actions/{id}/confirm` | Đồng ý thao tác đang chờ (có thể kèm `arguments` đã sửa cho thẻ `receipt`) | FR-AI-04, FR-AI-15 |
+| POST | `/ai/actions/{id}/cancel` | Bỏ thao tác đang chờ | FR-AI-04, FR-AI-15 |
 | DELETE | `/ai/messages` | Xóa toàn bộ đoạn chat. Đang trả lời dở thì báo `AI_BUSY` | FR-AI-12 |
 
 ```json
-// POST /ai/messages. Giọng nói được chuyển thành chữ trên máy trước khi gửi
-{ "id": "...", "content": "Cơm gà 45k momo, gửi xe 20k tiền mặt" }
+// POST /ai/messages. Giọng nói được chuyển thành chữ trên máy trước khi gửi.
+// image (base64 JPEG/PNG, tối đa 4 MB và 5 triệu điểm ảnh) là tùy chọn; có ảnh thì content được để trống.
+{ "id": "...", "content": "Cơm gà 45k momo, gửi xe 20k tiền mặt", "image": "<base64>" }
 ```
 
 Sự kiện trong stream:
