@@ -26,7 +26,7 @@ Namespace là `simo`, thay thẳng app cũ. Database cũ đổi tên thành `sim
 - Mỗi bản phát hành là một commit trong `k3s-infra`, quay lại bản cũ bằng `git revert`. Migration database không tự lùi theo.
 - CI báo xong khi đã đẩy commit, chưa chắc pod đã chạy. Xem kết quả trong ArgoCD.
 - Bản mới lên thì server dừng vài giây, vì chỉ được chạy một bản cùng lúc.
-- `simo.giakiet.io.vn` cho web và API của web, `simo-api.giakiet.io.vn` cho app điện thoại. Cả hai trỏ vào địa chỉ Tailscale, nên chỉ thiết bị trong Tailscale vào được.
+- `simo.giakiet.io.vn` cho web và API của web, `simo-api.giakiet.io.vn` cho app điện thoại. Từ 2026-12-27 cả hai mở công khai qua proxy của Cloudflare, tường lửa của máy chỉ nhận IP của Cloudflare. Trước đó chỉ thiết bị trong Tailscale vào được.
 - CronJob sao lưu nằm ở `homeserver`, khác máy với database.
 - Chung PostgreSQL nên sự cố hay lần nâng cấp của nó ảnh hưởng cả Simo.
 - `web` và `server` chạy trên máy arm64 của database. Đặt ở `homeserver` thì mỗi truy vấn mất khoảng 100 ms đường truyền. Vì vậy CI build image cho cả amd64 và arm64.

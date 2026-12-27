@@ -7,7 +7,9 @@ Gắn tag `v*` trên `main` là phát hành: CI đổi tag image trong `giakiet0
 | `https://simo.giakiet.io.vn` | Web, API của web ở `/api` |
 | `https://simo-api.giakiet.io.vn` | App điện thoại |
 
-Cả hai chỉ mở được trong Tailscale. Manifest nằm ở `apps/simo` của `k3s-infra`.
+Cả hai mở công khai qua proxy của Cloudflare, ai có tài khoản Google cũng đăng ký được. Manifest nằm ở `apps/simo` của `k3s-infra`.
+
+Tường lửa của Oracle chỉ cho [dải IP của Cloudflare](https://www.cloudflare.com/ips-v4) vào cổng 80 và 443. Đừng mở lại cho mọi IP: các trang nội bộ như ArgoCD sẽ lộ ra, và người lạ giả được địa chỉ trong `CF-Connecting-IP`, thứ server dùng để giới hạn số lần đăng nhập.
 
 ## Phát hành
 
@@ -30,6 +32,8 @@ Thêm biến môi trường mới thì sửa cả `deploy/compose.yaml` lẫn `a
 2. **Database**: trong PostgreSQL chung (`postgres` ở namespace `infra`), tạo user `simo` và database `simo` thuộc user đó. Mật khẩu chỉ gồm chữ và số, ví dụ từ `openssl rand -hex 24`, vì nó nằm trong địa chỉ database.
 3. **Secret**: `simo-server-secret` trong namespace `simo`, gồm `POSTGRES_PASSWORD`, và `AI_API_KEY` nếu dùng trợ lý.
 4. **Manifest**: ArgoCD tự áp dụng `apps/simo`. Migration chạy khi server khởi động.
+5. **Cloudflare**: bản ghi A của `simo` và `simo-api` trỏ vào IP public của máy, bật proxy. SSL/TLS để *Full (strict)*.
+6. **Google Auth Platform**: *Audience* phải là *In production*. Đang *Testing* thì chỉ người trong danh sách thử mới đăng nhập được.
 
 ## Sao lưu
 
