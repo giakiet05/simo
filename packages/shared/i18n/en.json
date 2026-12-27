@@ -460,6 +460,7 @@
   "err.UNDO_STALE": "This can no longer be undone",
   "err.WALLET_WOULD_BE_NEGATIVE": "The wallet does not have enough money",
   "err.ACTION_NOT_PENDING": "This was already handled",
+  "err.NOT_INVITED": "This account has not been invited to Simo yet",
   "err.RATE_LIMITED": "Too fast, please wait a moment",
   "err.AI_UNAVAILABLE": "The AI assistant is off or failing",
   "err.AI_BUSY": "The assistant is still answering",

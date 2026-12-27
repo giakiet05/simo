@@ -18,6 +18,7 @@ type Config struct {
 	MaxConnections  int32
 	Production      bool
 	GoogleClientIDs []string
+	AllowedEmails   []string // who may sign in; empty means everybody
 	WebOrigins      []string
 	TrustedProxies  []string
 	ClientIPHeader  string
@@ -51,6 +52,7 @@ func Load(getenv func(string) string) (Config, error) {
 		MaxConnections:  int32(reader.number("DATABASE_MAX_CONNECTIONS", 20)),
 		Production:      reader.text("APP_ENV", "production") != "development",
 		GoogleClientIDs: reader.list("GOOGLE_CLIENT_ID"),
+		AllowedEmails:   reader.list("ALLOWED_EMAILS"),
 		WebOrigins:      reader.list("WEB_ORIGINS"),
 		TrustedProxies:  reader.list("TRUSTED_PROXIES"),
 		ClientIPHeader:  reader.text("CLIENT_IP_HEADER", ""),

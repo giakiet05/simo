@@ -12,6 +12,7 @@ import 'package:simo_mobile/features/auth/login_page.dart';
 import 'package:simo_mobile/features/categories/category_pages.dart';
 import 'package:simo_mobile/features/goals/goals_page.dart';
 import 'package:simo_mobile/features/manage/quick_entries_page.dart';
+import 'package:simo_mobile/features/overview/overview_page.dart';
 import 'package:simo_mobile/features/wallets/wallet_form.dart';
 import 'package:simo_mobile/ui/charts.dart';
 import 'package:simo_mobile/ui/layout.dart';
@@ -36,6 +37,21 @@ void main() {
     await startApp(tester, FakeServer());
     expect(find.text('500,000đ'), findsOneWidget);
     expect(find.text('Tổng tài sản'), findsOneWidget);
+  });
+
+  testWidgets('shows the Google photo, and the first letter without one', (tester) async {
+    await startApp(tester, FakeServer());
+    expect(find.descendant(of: find.byType(Avatar), matching: find.text('D')), findsOneWidget);
+
+    const url = 'https://photos.example.test/me.jpg';
+    await tester.pumpWidget(MaterialApp(home: Avatar(Profile(const {'display_name': 'Demo', 'avatar_url': url}))));
+    final photo = tester.widget<Image>(find.byType(Image)).image as NetworkImage;
+    expect(photo.url, url);
+    expect(find.text('D'), findsNothing);
+
+    // The test client answers every photo with an error, like a phone without a connection.
+    await tester.pumpAndSettle();
+    expect(find.text('D'), findsOneWidget);
   });
 
   testWidgets('saves a transaction from the calculator and undoes it', (tester) async {
