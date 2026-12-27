@@ -25,6 +25,7 @@ import (
 	"simo/server/internal/export"
 	"simo/server/internal/goal"
 	"simo/server/internal/httpserver"
+	"simo/server/internal/notice"
 	"simo/server/internal/postgres"
 	"simo/server/internal/recurring"
 	"simo/server/internal/transaction"
@@ -45,6 +46,7 @@ const (
 type App struct {
 	Handler   http.Handler
 	Recurring *recurring.Service
+	Notices   *notice.Service
 
 	account   *account.Service
 	changes   *undo.Manager
@@ -67,7 +69,8 @@ func NewWithModel(cfg config.Config, pool postgres.Pool, logger *slog.Logger, mo
 	rules := recurring.NewService(pool, changes, hub)
 	debts := debt.NewService(pool, changes)
 	goals := goal.NewService(pool, changes)
-	stats := analytics.NewService(pool, wallets, categories, transactions, rules, goals)
+	stats := analytics.NewService(pool, changes, wallets, categories, transactions, rules, goals)
+	notices := notice.NewService(pool, stats, hub)
 	exports := export.NewService(pool)
 	// Every other module works without this one. TestNothingDependsOnAI keeps it so.
 	assistant := ai.New(cfg.AI, pool, tools.Services{
@@ -89,7 +92,9 @@ func NewWithModel(cfg config.Config, pool postgres.Pool, logger *slog.Logger, mo
 	}
 	// The cluster hides client addresses from its proxy, so only the CDN in front knows them.
 	router.TrustedPlatform = cfg.ClientIPHeader
-	router.Use(httpserver.Observe(logger), httpserver.Recover(logger), httpserver.Harden())
+	router.Use(httpserver.Observe(logger), httpserver.Recover(logger), httpserver.Harden(map[string]int64{
+		"POST /api/v1/ai/messages": 6 << 20,
+	}))
 	router.NoRoute(func(c *gin.Context) { httpserver.Fail(c, apperr.Missing("The page")) })
 	router.GET("/healthz", func(c *gin.Context) { c.Status(http.StatusOK) })
 	router.GET("/readyz", func(c *gin.Context) {
@@ -120,10 +125,11 @@ func NewWithModel(cfg config.Config, pool postgres.Pool, logger *slog.Logger, mo
 	debt.Register(private, debts)
 	goal.Register(private, goals)
 	analytics.Register(private, stats)
+	notice.Register(private, notices)
 	export.Register(private, exports)
 	assistant.Register(streams, private)
 
-	return &App{Handler: router, Recurring: rules, account: accounts, changes: changes, assistant: assistant, config: cfg}, nil
+	return &App{Handler: router, Recurring: rules, Notices: notices, account: accounts, changes: changes, assistant: assistant, config: cfg}, nil
 }
 
 // Run serves HTTP and background work until ctx ends, then finishes open requests.
@@ -133,7 +139,7 @@ func (a *App) Run(ctx context.Context) error {
 	}
 	background, stop := context.WithCancel(ctx)
 	defer stop()
-	go a.Recurring.RunWorker(background, a.config.RecurringEvery)
+	go a.runScheduled(background)
 	go a.prune(background)
 
 	server := &http.Server{
@@ -163,12 +169,36 @@ func (a *App) Run(ctx context.Context) error {
 	return nil
 }
 
-// prune removes expired sessions and undo history that is too old to use.
+// runScheduled runs recurring rules first so today's due payments are already recorded
+// before proactive notices inspect balances and spending.
+func (a *App) runScheduled(ctx context.Context) {
+	ticker := time.NewTicker(a.config.RecurringEvery)
+	defer ticker.Stop()
+	for {
+		if created, err := a.Recurring.RunDue(ctx); err != nil {
+			slog.ErrorContext(ctx, "recurring run failed", "error", err, "created", created)
+		} else if created > 0 {
+			slog.InfoContext(ctx, "recurring transactions created", "count", created)
+		}
+		if created, err := a.Notices.RunDue(ctx); err != nil {
+			slog.ErrorContext(ctx, "notice run failed", "error", err, "created", created)
+		} else if created > 0 {
+			slog.InfoContext(ctx, "notices created", "count", created)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+// prune removes expired sessions, old notices, and undo history that is too old to use.
 func (a *App) prune(ctx context.Context) {
 	ticker := time.NewTicker(pruneInterval)
 	defer ticker.Stop()
 	for {
-		if err := errors.Join(a.account.PruneSessions(ctx), a.changes.Prune(ctx)); err != nil && ctx.Err() == nil {
+		if err := errors.Join(a.account.PruneSessions(ctx), a.changes.Prune(ctx), a.Notices.Prune(ctx)); err != nil && ctx.Err() == nil {
 			slog.ErrorContext(ctx, "cleanup failed", "error", err)
 		}
 		select {

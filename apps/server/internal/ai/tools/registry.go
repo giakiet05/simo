@@ -6,6 +6,7 @@ import (
 	"github.com/google/uuid"
 
 	"simo/server/internal/actor"
+	"simo/server/internal/ai/memory"
 	"simo/server/internal/analytics"
 	"simo/server/internal/category"
 	"simo/server/internal/debt"
@@ -26,6 +27,7 @@ type Services struct {
 	Goals        *goal.Service
 	Stats        *analytics.Service
 	Changes      *undo.Manager
+	Memories     *memory.Service
 }
 
 // Registry holds every tool in a fixed order, which keeps the provider's prompt cache
@@ -38,7 +40,7 @@ type Registry struct {
 // NewRegistry builds the tools.
 func NewRegistry(s Services) *Registry {
 	registry := &Registry{byName: map[string]*Tool{}}
-	for _, group := range [][]*Tool{s.viewTools(), s.moneyTools(), s.planTools(), s.analysisTools(), s.otherTools()} {
+	for _, group := range [][]*Tool{s.viewTools(), s.moneyTools(), s.planTools(), s.analysisTools(), s.otherTools(), s.memoryTools()} {
 		registry.tools = append(registry.tools, group...)
 	}
 	for _, tool := range registry.tools {

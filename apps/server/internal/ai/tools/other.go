@@ -56,7 +56,7 @@ func (s Services) otherTools() []*Tool {
 				return saved("undone", map[string]any{"undo_id": input.UndoID}, nil), err
 			}).writes(one),
 		define("screen_open", "Offer a button that opens a screen of the app.",
-			fields{"screen!": "enum(overview,transactions,stats,wallets,categories,debts,goals,recurring,quick_entries,settings,export)", "id": "A record on that screen.", "month": "YYYY-MM"},
+			fields{"screen!": "enum(overview,transactions,stats,wallets,categories,debts,goals,recurring,quick_entries,settings,export,memories)", "id": "A record on that screen.", "month": "YYYY-MM"},
 			func(_ context.Context, _ actor.Actor, input screenInput) (Result, error) {
 				return Result{Data: map[string]any{"offered": true}, Card: &Card{Type: "screen", Payload: input}}, nil
 			}),
@@ -66,7 +66,7 @@ func (s Services) otherTools() []*Tool {
 				err := export.Request{Format: input.Format, From: input.From, To: input.To}.Validate()
 				return Result{Data: map[string]any{"offered": true}, Card: &Card{Type: "export", Payload: input}}, err
 			}),
-		define("choice_ask", "Show answers to tap when something matches several records, such as two people with the same name. Ask the question in your reply.",
+		define("choice_ask", "Show answers to tap: when something matches several records, or to offer remembering something.",
 			fields{"options!": "2 to 6 answers.", "options.label!": "Sent as the user's answer.", "options.detail": "What tells them apart, such as a balance."},
 			func(_ context.Context, _ actor.Actor, input choiceInput) (Result, error) {
 				if len(input.Options) < 2 || len(input.Options) > 6 {

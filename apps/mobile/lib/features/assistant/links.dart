@@ -8,6 +8,7 @@ import '../goals/goals_page.dart';
 import '../manage/quick_entries_page.dart';
 import '../recurring/recurring_pages.dart';
 import '../settings/export_page.dart';
+import '../settings/memories_page.dart';
 import '../settings/settings_page.dart';
 import '../shell/tabs.dart';
 import '../transactions/filter.dart';
@@ -27,6 +28,7 @@ const screenNames = {
   'quick_entries': 'settings.quick',
   'settings': 'nav.settings',
   'export': 'settings.export',
+  'memories': 'memory.title',
 };
 
 /// Opens a screen by the name the assistant uses. Tabs close the conversation, other screens cover it.
@@ -46,6 +48,7 @@ void openScreen(BuildContext context, WidgetRef ref, String screen, {String? id,
     'quick_entries' => const QuickEntriesPage(),
     'settings' => const SettingsPage(),
     'export' => const ExportPage(),
+    'memories' => const MemoriesPage(),
     _ => null,
   };
   if (page != null) {

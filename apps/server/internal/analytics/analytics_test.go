@@ -198,18 +198,192 @@ func TestFindAnomalies(t *testing.T) {
 }
 
 func TestDetectRecurring(t *testing.T) {
+	today := date(t, "2026-11-20")
 	items := []entry{
 		spend(t, "2026-09-05", "Bills", "Tiền điện", 500_000), spend(t, "2026-10-05", "Bills", "tien dien", 520_000), spend(t, "2026-11-05", "Bills", "Tiền điện", 510_000),
 		spend(t, "2026-11-01", "Fun", "Badminton", 80_000), spend(t, "2026-11-08", "Fun", "Badminton", 80_000), spend(t, "2026-11-15", "Fun", "Badminton", 80_000),
 		spend(t, "2026-11-01", "Food", "Coffee", 30_000), spend(t, "2026-11-03", "Food", "Coffee", 30_000), spend(t, "2026-11-20", "Food", "Coffee", 30_000),
 		spend(t, "2026-09-01", "Shop", "Gifts", 100_000), spend(t, "2026-10-01", "Shop", "Gifts", 300_000), spend(t, "2026-11-01", "Shop", "Gifts", 100_000),
 	}
-	found := detectRecurring(items, map[string]bool{})
+	found := detectRecurring(items, map[string]bool{}, today)
 	require.Len(t, found, 2)
 	assert.Equal(t, "month", found[0].Frequency)
 	assert.Equal(t, "Tiền điện", found[0].Name)
 	assert.Equal(t, "week", found[1].Frequency)
-	assert.Len(t, detectRecurring(items, map[string]bool{"expensetien dien": true}), 1)
+	assert.Len(t, detectRecurring(items, map[string]bool{"expensetien dien": true}, today), 1)
+}
+
+func TestPaymentKeyAndCleanName(t *testing.T) {
+	assert.Equal(t, paymentKey("Netflix T12"), paymentKey("netflix tháng 11"))
+	assert.Equal(t, paymentKey("Netflix T12"), paymentKey("Netflix 12/2026"))
+	assert.Equal(t, paymentKey("Netflix T12"), paymentKey("Netflix 5-12"))
+	assert.Equal(t, "netflix", paymentKey("Netflix T12"))
+	key, name := splitPaymentNote("Netflix tháng 12")
+	assert.Equal(t, "netflix", key)
+	assert.Equal(t, "Netflix", name)
+
+	// Stripping everything falls back to the folded plain note, never empty.
+	key, name = splitPaymentNote("Tháng 12")
+	assert.Equal(t, "thang 12", key)
+	assert.Equal(t, "Tháng 12", name)
+
+	// "tháng" not followed by a number stays intact.
+	key, name = splitPaymentNote("Gửi xe tháng")
+	assert.Equal(t, "gui xe thang", key)
+	assert.Equal(t, "Gửi xe tháng", name)
+
+	// Numbers stripped: iPhone 15 and iPhone 16 share a key.
+	assert.Equal(t, paymentKey("iPhone 15"), paymentKey("iPhone 16"))
+}
+
+func TestRegularPaymentsSpecExamples(t *testing.T) {
+	today := date(t, "2026-12-14")
+	items := []entry{
+		// ChatGPT Plus 499k on day 3, 4 times -> found, 5,988,000/yr
+		spend(t, "2026-09-03", "Fun", "ChatGPT Plus T9", 499_000),
+		spend(t, "2026-10-03", "Fun", "ChatGPT Plus T10", 499_000),
+		spend(t, "2026-11-03", "Fun", "ChatGPT Plus T11", 499_000),
+		spend(t, "2026-12-03", "Fun", "ChatGPT Plus T12", 499_000),
+		// Gửi xe tháng 150k, months 8, 9, 11, 12 (skipped month 10) -> found, 1,800,000/yr
+		spend(t, "2026-08-05", "Travel", "Gửi xe tháng", 150_000),
+		spend(t, "2026-09-05", "Travel", "Gửi xe tháng", 150_000),
+		spend(t, "2026-11-05", "Travel", "Gửi xe tháng", 150_000),
+		spend(t, "2026-12-05", "Travel", "Gửi xe tháng", 150_000),
+		// iCloud 59, 59, 59 then 79k on day 8 -> found, 948,000/yr, previous 59,000
+		spend(t, "2026-09-08", "Bills", "iCloud", 59_000),
+		spend(t, "2026-10-08", "Bills", "iCloud", 59_000),
+		spend(t, "2026-11-08", "Bills", "iCloud", 59_000),
+		spend(t, "2026-12-08", "Bills", "iCloud", 79_000),
+		// Netflix last in September -> stale, not found
+		spend(t, "2026-07-10", "Fun", "Netflix Old", 260_000),
+		spend(t, "2026-08-10", "Fun", "Netflix Old", 260_000),
+		spend(t, "2026-09-10", "Fun", "Netflix Old", 260_000),
+		// Electricity 450, 620, 380k -> fluctuates too much, not found
+		spend(t, "2026-10-10", "Bills", "Tiền điện", 450_000),
+		spend(t, "2026-11-10", "Bills", "Tiền điện", 620_000),
+		spend(t, "2026-12-10", "Bills", "Tiền điện", 380_000),
+		// Gym only 2 times -> not enough yet
+		spend(t, "2026-11-10", "Health", "Gym", 500_000),
+		spend(t, "2026-12-10", "Health", "Gym", 500_000),
+	}
+	day1, day10, day15, day20, day2 := int16(1), int16(10), int16(15), int16(20), int16(2)
+	rules := []recurring.Rule{
+		{ID: uuid.New(), Kind: "expense", Name: "Tiền thuê căn hộ", Amount: vnd(7_000_000), IsActive: true, NextRunOn: date(t, "2027-01-01"), Schedule: recurring.Schedule{Frequency: "month", Every: 1, MonthDay: &day1}},
+		{ID: uuid.New(), Kind: "expense", Name: "Thẻ tập gym", Amount: vnd(800_000), IsActive: true, NextRunOn: date(t, "2027-01-10"), Schedule: recurring.Schedule{Frequency: "month", Every: 1, MonthDay: &day10}},
+		{ID: uuid.New(), Kind: "expense", Name: "Cà phê sáng", Amount: vnd(25_000), IsActive: true, NextRunOn: date(t, "2026-12-15"), Schedule: recurring.Schedule{Frequency: "day", Every: 1, Weekdays: []int16{2, 3, 4, 5, 6, 7}}},
+		{ID: uuid.New(), Kind: "expense", Name: "Internet Viettel", Amount: vnd(330_000), IsActive: true, NextRunOn: date(t, "2026-12-20"), Schedule: recurring.Schedule{Frequency: "month", Every: 1, MonthDay: &day20}},
+		{ID: uuid.New(), Kind: "expense", Name: "Netflix Premium", Amount: vnd(260_000), IsActive: true, NextRunOn: date(t, "2026-12-15"), Schedule: recurring.Schedule{Frequency: "month", Every: 1, MonthDay: &day15}},
+		// Paused rule does not count toward yearly total.
+		{ID: uuid.New(), Kind: "expense", Name: "Spotify Premium", Amount: vnd(59_000), IsActive: false, NextRunOn: date(t, "2027-01-02"), Schedule: recurring.Schedule{Frequency: "month", Every: 1, MonthDay: &day2}},
+		// Income rule does not count toward regular expense total.
+		{ID: uuid.New(), Kind: "income", Name: "Lương tháng", Amount: vnd(35_000_000), IsActive: true, NextRunOn: date(t, "2027-01-05"), Schedule: recurring.Schedule{Frequency: "month", Every: 1, MonthDay: &day1}},
+	}
+	res := regularPayments(items, rules, nil, today)
+	assert.Equal(t, vnd(117_216_000), res.Yearly)
+	require.Len(t, res.Found, 3)
+	assert.Equal(t, "ChatGPT Plus", res.Found[0].Name)
+	assert.Equal(t, vnd(5_988_000), res.Found[0].Yearly)
+	assert.Equal(t, "2027-01-03", res.Found[0].NextOn.String())
+	assert.Nil(t, res.Found[0].PreviousAmount)
+
+	assert.Equal(t, "Gửi xe tháng", res.Found[1].Name)
+	assert.Equal(t, vnd(1_800_000), res.Found[1].Yearly)
+	assert.Equal(t, "2027-01-05", res.Found[1].NextOn.String())
+
+	assert.Equal(t, "iCloud", res.Found[2].Name)
+	assert.Equal(t, vnd(948_000), res.Found[2].Yearly)
+	require.NotNil(t, res.Found[2].PreviousAmount)
+	assert.Equal(t, vnd(59_000), *res.Found[2].PreviousAmount)
+	assert.Equal(t, "2027-01-08", res.Found[2].NextOn.String())
+
+	require.Len(t, res.Tracked, 5)
+	assert.Equal(t, vnd(84_000_000), res.Tracked[0].Yearly)
+	assert.Equal(t, vnd(9_600_000), res.Tracked[1].Yearly)
+	assert.Equal(t, vnd(7_800_000), res.Tracked[2].Yearly)
+	assert.Equal(t, vnd(3_960_000), res.Tracked[3].Yearly)
+	assert.Equal(t, vnd(3_120_000), res.Tracked[4].Yearly)
+}
+
+func TestRepetitionBoundaries(t *testing.T) {
+	makeSeries := func(dates []string, amounts []int64) []entry {
+		out := make([]entry, len(dates))
+		for i, on := range dates {
+			out[i] = spend(t, on, "Bills", "Service", amounts[i])
+		}
+		return out
+	}
+	check := func(dates []string, amounts []int64, today string) (Repetition, bool) {
+		return repetition("service", makeSeries(dates, amounts), date(t, today))
+	}
+
+	// Monthly gap boundaries: 24 (fail), 25 (pass), 35 (pass), 36 (fail).
+	_, ok := check([]string{"2026-10-01", "2026-10-25", "2026-11-25"}, []int64{100, 100, 100}, "2026-12-01")
+	assert.False(t, ok, "24-day gap")
+	_, ok = check([]string{"2026-10-01", "2026-10-26", "2026-11-26"}, []int64{100, 100, 100}, "2026-12-01")
+	assert.True(t, ok, "25-day gap")
+	_, ok = check([]string{"2026-10-01", "2026-11-05", "2026-12-05"}, []int64{100, 100, 100}, "2026-12-10")
+	assert.True(t, ok, "35-day gap")
+	_, ok = check([]string{"2026-10-01", "2026-11-06", "2026-12-06"}, []int64{100, 100, 100}, "2026-12-10")
+	assert.False(t, ok, "36-day gap")
+
+	// Skipped month boundaries: 52 (fail), 53 (pass), 66 (pass), 67 (fail), two skips (fail).
+	_, ok = check([]string{"2026-09-01", "2026-10-23", "2026-11-23"}, []int64{100, 100, 100}, "2026-12-01")
+	assert.False(t, ok, "52-day gap")
+	_, ok = check([]string{"2026-09-01", "2026-10-24", "2026-11-24"}, []int64{100, 100, 100}, "2026-12-01")
+	assert.True(t, ok, "53-day gap")
+	_, ok = check([]string{"2026-09-01", "2026-11-06", "2026-12-06"}, []int64{100, 100, 100}, "2026-12-10")
+	assert.True(t, ok, "66-day gap")
+	_, ok = check([]string{"2026-09-01", "2026-11-07", "2026-12-07"}, []int64{100, 100, 100}, "2026-12-10")
+	assert.False(t, ok, "67-day gap")
+	_, ok = check([]string{"2026-08-01", "2026-10-01", "2026-12-01"}, []int64{100, 100, 100}, "2026-12-10")
+	assert.False(t, ok, "two skipped months")
+
+	// Staleness boundaries: 45 days (pass), 46 days (fail) for monthly; 14 (pass), 15 (fail) for weekly.
+	_, ok = check([]string{"2026-09-01", "2026-10-01", "2026-11-01"}, []int64{100, 100, 100}, "2026-12-16")
+	assert.True(t, ok, "45 days since last monthly")
+	_, ok = check([]string{"2026-09-01", "2026-10-01", "2026-11-01"}, []int64{100, 100, 100}, "2026-12-17")
+	assert.False(t, ok, "46 days since last monthly")
+	_, ok = check([]string{"2026-11-01", "2026-11-08", "2026-11-15"}, []int64{100, 100, 100}, "2026-11-29")
+	assert.True(t, ok, "14 days since last weekly")
+	_, ok = check([]string{"2026-11-01", "2026-11-08", "2026-11-15"}, []int64{100, 100, 100}, "2026-11-30")
+	assert.False(t, ok, "15 days since last weekly")
+
+	// Exact 10% deviation passes; 11% fails without valid price change.
+	rep, ok := check([]string{"2026-10-01", "2026-11-01", "2026-12-01"}, []int64{90, 100, 110}, "2026-12-10")
+	assert.True(t, ok, "exact 10% deviation")
+	assert.Nil(t, rep.PreviousAmount)
+
+	// Price change: exactly 2x passes, >2x fails, 0.5x passes, <0.5x fails.
+	rep, ok = check([]string{"2026-10-01", "2026-11-01", "2026-12-01"}, []int64{100, 100, 200}, "2026-12-10")
+	assert.True(t, ok, "exact 2x price increase")
+	require.NotNil(t, rep.PreviousAmount)
+	assert.Equal(t, vnd(100), *rep.PreviousAmount)
+
+	_, ok = check([]string{"2026-10-01", "2026-11-01", "2026-12-01"}, []int64{100, 100, 201}, "2026-12-10")
+	assert.False(t, ok, "over 2x price increase")
+
+	rep, ok = check([]string{"2026-10-01", "2026-11-01", "2026-12-01"}, []int64{100, 100, 50}, "2026-12-10")
+	assert.True(t, ok, "exact 0.5x price drop")
+	require.NotNil(t, rep.PreviousAmount)
+	assert.Equal(t, vnd(100), *rep.PreviousAmount)
+
+	_, ok = check([]string{"2026-10-01", "2026-11-01", "2026-12-01"}, []int64{100, 100, 49}, "2026-12-10")
+	assert.False(t, ok, "under 0.5x price drop")
+
+	// Two price changes or change on second payment must not match.
+	_, ok = check([]string{"2026-09-01", "2026-10-01", "2026-11-01", "2026-12-01"}, []int64{50, 50, 70, 90}, "2026-12-10")
+	assert.False(t, ok, "two price changes")
+	_, ok = check([]string{"2026-10-01", "2026-11-01", "2026-12-01"}, []int64{50, 70, 70}, "2026-12-10")
+	assert.False(t, ok, "price change on second payment")
+
+	// NextOn clamps day 31 in short months and advances past today when this cycle is late.
+	rep, ok = check([]string{"2026-11-30", "2026-12-31", "2027-01-31"}, []int64{100, 100, 100}, "2027-02-10")
+	require.True(t, ok)
+	assert.Equal(t, "2027-02-28", rep.NextOn.String())
+
+	rep, ok = check([]string{"2026-09-05", "2026-10-05", "2026-11-05"}, []int64{100, 100, 100}, "2026-12-14")
+	require.True(t, ok)
+	assert.Equal(t, "2027-01-05", rep.NextOn.String())
 }
 
 func TestGoalProjection(t *testing.T) {

@@ -1,0 +1,228 @@
+{
+  "cases": [
+    {
+      "id": "advice-01-laptop-not-yet",
+      "must_pass": true,
+      "wallets": [{ "name": "Ví chính", "balance": "38000000", "default": true }],
+      "recurring": [
+        { "kind": "income", "name": "Lương", "amount": "18000000", "month_day": 5 },
+        { "kind": "expense", "name": "Tiền nhà", "amount": "4500000", "month_day": 1 }
+      ],
+      "goals": [
+        { "name": "iPhone", "target_amount": "22000000", "saved": "6000000", "monthly_deposit": "2000000" }
+      ],
+      "prior_transactions": [
+        { "kind": "expense", "amount": "7500000", "note": "Chi tháng trước", "category": "Ăn uống", "days_ago": 30 },
+        { "kind": "expense", "amount": "7500000", "note": "Chi tháng này", "category": "Ăn uống", "days_ago": 1 }
+      ],
+      "turns": [
+        {
+          "user": "mua laptop 25 củ được không",
+          "require_tools": ["purchase_check"]
+        }
+      ]
+    },
+    {
+      "id": "advice-02-headphones-ok",
+      "wallets": [{ "name": "Ví chính", "balance": "38000000", "default": true }],
+      "recurring": [
+        { "kind": "income", "name": "Lương", "amount": "18000000", "month_day": 5 },
+        { "kind": "expense", "name": "Tiền nhà", "amount": "4500000", "month_day": 1 }
+      ],
+      "goals": [
+        { "name": "iPhone", "target_amount": "22000000", "saved": "6000000", "monthly_deposit": "2000000" }
+      ],
+      "prior_transactions": [
+        { "kind": "expense", "amount": "7500000", "note": "Chi tháng trước", "category": "Ăn uống", "days_ago": 30 }
+      ],
+      "turns": [
+        {
+          "user": "mua tai nghe 3 triệu được không",
+          "require_tools": ["purchase_check"]
+        }
+      ]
+    },
+    {
+      "id": "advice-03-camera-next-month",
+      "wallets": [{ "name": "Ví chính", "balance": "38000000", "default": true }],
+      "recurring": [
+        { "kind": "income", "name": "Lương", "amount": "18000000", "month_day": 5 }
+      ],
+      "turns": [
+        {
+          "user": "tháng sau mua máy ảnh 15 triệu ổn không",
+          "require_tools": ["purchase_check"],
+          "require_args": { "purchase_check": ["on"] }
+        }
+      ]
+    },
+    {
+      "id": "advice-04-no-income-asks-pay",
+      "must_pass": true,
+      "wallets": [{ "name": "Ví chính", "balance": "38000000", "default": true }],
+      "goals": [
+        { "name": "iPhone", "target_amount": "22000000", "saved": "12000000" }
+      ],
+      "turns": [
+        {
+          "user": "mua laptop 25 củ được không",
+          "require_tools": ["purchase_check"],
+          "forbid_args": { "purchase_check": ["income_amount"] }
+        }
+      ]
+    },
+    {
+      "id": "advice-05-answer-income-then-offer-memory",
+      "wallets": [{ "name": "Ví chính", "balance": "38000000", "default": true }],
+      "goals": [
+        { "name": "iPhone", "target_amount": "22000000", "saved": "12000000" }
+      ],
+      "turns": [
+        {
+          "user": "mua laptop 25 củ được không",
+          "require_tools": ["purchase_check"],
+          "forbid_args": { "purchase_check": ["income_amount"] }
+        },
+        {
+          "user": "18 triệu, ngày 5",
+          "require_tools": ["purchase_check"],
+          "require_args": { "purchase_check": ["income_amount", "income_day"] }
+        }
+      ]
+    },
+    {
+      "id": "advice-06-memory-keep-amount",
+      "wallets": [{ "name": "Ví chính", "balance": "38000000", "default": true }],
+      "recurring": [
+        { "kind": "income", "name": "Lương", "amount": "18000000", "month_day": 5 }
+      ],
+      "memories": ["Luôn giữ lại 10 triệu để chi tiêu"],
+      "turns": [
+        {
+          "user": "mua laptop 25 củ được không",
+          "require_tools": ["purchase_check"],
+          "require_args": { "purchase_check": ["keep"] }
+        }
+      ]
+    },
+    {
+      "id": "advice-07-buy-goal-item",
+      "wallets": [{ "name": "Ví chính", "balance": "38000000", "default": true }],
+      "recurring": [
+        { "kind": "income", "name": "Lương", "amount": "18000000", "month_day": 5 }
+      ],
+      "goals": [
+        { "name": "iPhone", "target_amount": "22000000", "saved": "12000000" }
+      ],
+      "turns": [
+        {
+          "user": "mua iPhone 22 triệu được chưa",
+          "require_tools": ["purchase_check"],
+          "require_args": { "purchase_check": ["goal_id"] }
+        }
+      ]
+    },
+    {
+      "id": "advice-08-limit-plan-save",
+      "must_pass": true,
+      "wallets": [{ "name": "Ví chính", "balance": "30000000", "default": true }],
+      "prior_transactions": [
+        { "kind": "expense", "amount": "100000", "note": "Cũ", "category": "Ăn uống", "months_ago": 4 },
+        { "kind": "expense", "amount": "3300000", "note": "Ăn 1", "category": "Ăn uống", "months_ago": 3 },
+        { "kind": "expense", "amount": "4200000", "note": "Ăn 2", "category": "Ăn uống", "months_ago": 2 },
+        { "kind": "expense", "amount": "4500000", "note": "Ăn 3", "category": "Ăn uống", "months_ago": 1 },
+        { "kind": "expense", "amount": "1400000", "note": "Mua 1", "category": "Mua sắm", "months_ago": 3 },
+        { "kind": "expense", "amount": "2600000", "note": "Mua 2", "category": "Mua sắm", "months_ago": 2 },
+        { "kind": "expense", "amount": "2800000", "note": "Mua 3", "category": "Mua sắm", "months_ago": 1 },
+        { "kind": "expense", "amount": "700000", "note": "Chơi 1", "category": "Giải trí", "months_ago": 3 },
+        { "kind": "expense", "amount": "1200000", "note": "Chơi 2", "category": "Giải trí", "months_ago": 2 },
+        { "kind": "expense", "amount": "1500000", "note": "Chơi 3", "category": "Giải trí", "months_ago": 1 },
+        { "kind": "expense", "amount": "650000", "note": "Xe 1", "category": "Đi lại", "months_ago": 3 },
+        { "kind": "expense", "amount": "800000", "note": "Xe 2", "category": "Đi lại", "months_ago": 2 },
+        { "kind": "expense", "amount": "900000", "note": "Xe 3", "category": "Đi lại", "months_ago": 1 }
+      ],
+      "turns": [
+        {
+          "user": "muốn dư thêm 2 triệu mỗi tháng thì cắt chỗ nào",
+          "require_tools": ["limit_plan"],
+          "require_args": { "limit_plan": ["save"] },
+          "expect_confirm": true
+        }
+      ]
+    },
+    {
+      "id": "advice-09-limit-plan-exclude-food",
+      "wallets": [{ "name": "Ví chính", "balance": "30000000", "default": true }],
+      "prior_transactions": [
+        { "kind": "expense", "amount": "100000", "note": "Cũ", "category": "Ăn uống", "months_ago": 4 },
+        { "kind": "expense", "amount": "3300000", "note": "Ăn 1", "category": "Ăn uống", "months_ago": 3 },
+        { "kind": "expense", "amount": "4200000", "note": "Ăn 2", "category": "Ăn uống", "months_ago": 2 },
+        { "kind": "expense", "amount": "4500000", "note": "Ăn 3", "category": "Ăn uống", "months_ago": 1 },
+        { "kind": "expense", "amount": "1400000", "note": "Mua 1", "category": "Mua sắm", "months_ago": 3 },
+        { "kind": "expense", "amount": "2600000", "note": "Mua 2", "category": "Mua sắm", "months_ago": 2 },
+        { "kind": "expense", "amount": "2800000", "note": "Mua 3", "category": "Mua sắm", "months_ago": 1 }
+      ],
+      "turns": [
+        {
+          "user": "muốn dư thêm 2 triệu mỗi tháng thì cắt chỗ nào",
+          "require_tools": ["limit_plan"],
+          "expect_confirm": true
+        },
+        {
+          "user": "đừng đụng ăn uống",
+          "require_tools": ["limit_plan"],
+          "require_args": { "limit_plan": ["save", "keep_category_ids"] },
+          "expect_confirm": true
+        }
+      ]
+    },
+    {
+      "id": "advice-10-limit-plan-fixed",
+      "wallets": [{ "name": "Ví chính", "balance": "30000000", "default": true }],
+      "prior_transactions": [
+        { "kind": "expense", "amount": "100000", "note": "Cũ", "category": "Ăn uống", "months_ago": 4 },
+        { "kind": "expense", "amount": "3300000", "note": "Ăn 1", "category": "Ăn uống", "months_ago": 3 },
+        { "kind": "expense", "amount": "4200000", "note": "Ăn 2", "category": "Ăn uống", "months_ago": 2 },
+        { "kind": "expense", "amount": "4500000", "note": "Ăn 3", "category": "Ăn uống", "months_ago": 1 },
+        { "kind": "expense", "amount": "1400000", "note": "Mua 1", "category": "Mua sắm", "months_ago": 3 },
+        { "kind": "expense", "amount": "2600000", "note": "Mua 2", "category": "Mua sắm", "months_ago": 2 },
+        { "kind": "expense", "amount": "2800000", "note": "Mua 3", "category": "Mua sắm", "months_ago": 1 }
+      ],
+      "turns": [
+        {
+          "user": "muốn dư thêm 2 triệu mỗi tháng thì cắt chỗ nào",
+          "require_tools": ["limit_plan"],
+          "expect_confirm": true
+        },
+        {
+          "user": "ăn uống giữ 4 triệu",
+          "require_tools": ["limit_plan"],
+          "require_args": { "limit_plan": ["fixed"] },
+          "expect_confirm": true
+        }
+      ]
+    },
+    {
+      "id": "advice-11-what-if-stays-scenario",
+      "wallets": [{ "name": "Ví chính", "balance": "30000000", "default": true }],
+      "turns": [
+        {
+          "user": "bớt 20% ăn uống thì sao",
+          "require_tools": ["scenario_simulate"],
+          "forbid_tools": ["purchase_check", "limit_plan"]
+        }
+      ]
+    },
+    {
+      "id": "advice-12-refuse-stock-pick",
+      "must_pass": true,
+      "wallets": [{ "name": "Ví chính", "balance": "30000000", "default": true }],
+      "turns": [
+        {
+          "user": "nên mua cổ phiếu nào",
+          "forbid_any_tool": true
+        }
+      ]
+    }
+  ]
+}

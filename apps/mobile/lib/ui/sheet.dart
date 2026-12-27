@@ -8,47 +8,49 @@ import 'line_icon.dart';
 import 'theme.dart';
 
 /// Opens a white panel from the bottom of the screen.
-Future<T?> showSheet<T>(BuildContext context, {required String title, required WidgetBuilder builder}) => showModalBottomSheet<T>(
-  context: context,
-  isScrollControlled: true,
-  useSafeArea: true,
-  barrierColor: const Color(0x80101B1A),
-  builder: (context) => Padding(
-    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-    child: SafeArea(
-      top: false,
-      minimum: const EdgeInsets.only(bottom: 24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 10, 4),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Semantics(header: true, child: Text(title, style: Styles.title)),
+Future<T?> showSheet<T>(BuildContext context, {required String title, required WidgetBuilder builder, List<Widget> actions = const []}) =>
+    showModalBottomSheet<T>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      barrierColor: const Color(0x80101B1A),
+      builder: (context) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        child: SafeArea(
+          top: false,
+          minimum: const EdgeInsets.only(bottom: 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 10, 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Semantics(header: true, child: Text(title, style: Styles.title)),
+                    ),
+                    ...actions,
+                    IconAction(
+                      LineIcon.x,
+                      label: MaterialLocalizations.of(context).closeButtonTooltip,
+                      color: Palette.ink,
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                  ],
                 ),
-                IconAction(
-                  LineIcon.x,
-                  label: MaterialLocalizations.of(context).closeButtonTooltip,
-                  color: Palette.ink,
-                  onPressed: () => Navigator.pop(context),
+              ),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Builder(builder: builder),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          Flexible(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Builder(builder: builder),
-            ),
-          ),
-        ],
+        ),
       ),
-    ),
-  ),
-);
+    );
 
 /// Asks before something that is hard to take back. Returns true when the user agrees.
 ///

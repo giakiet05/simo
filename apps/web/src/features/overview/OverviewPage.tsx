@@ -14,6 +14,7 @@ import { Button, IconButton, Progress } from '../../ui/controls.tsx'
 import { Tile } from '../../ui/Glyph.tsx'
 import { Card, Empty, Load, PageHeader, Row, Section } from '../../ui/layout.tsx'
 import { MonthPicker } from '../../ui/MonthPicker.tsx'
+import { NoticeBell } from '../notices/NoticeBell.tsx'
 import { TransactionForm } from '../transactions/TransactionForm.tsx'
 import { TransactionRows } from '../transactions/TransactionRows.tsx'
 import { WalletForm } from '../wallets/WalletForm.tsx'
@@ -36,7 +37,9 @@ export function OverviewPage({ profile }: { profile: Profile }) {
   }
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title={t('nav.overview')} />
+      <PageHeader title={t('nav.overview')}>
+        <NoticeBell />
+      </PageHeader>
       <Load query={overview} heights={[184, 64, 320]}>
         {(data) => (
           <>

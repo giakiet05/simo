@@ -1,6 +1,6 @@
 # Tư Vấn Chi Tiêu: Plan Triển Khai
 
-**Trạng thái**: Chưa làm. Viết ngày 2026-12-27 theo code của nhánh `feat/ai-allowance`.
+**Trạng thái**: Đã triển khai trên nhánh `feat/spending-advice`. Viết ngày 2026-12-27 theo code của nhánh `feat/ai-allowance`.
 
 Đọc [spending-advice.md](spending-advice.md) trước. Đặc tả nói **phải ra kết quả gì**, tài liệu này nói **làm ở đâu và làm thế nào**. Mâu thuẫn thì theo đặc tả.
 

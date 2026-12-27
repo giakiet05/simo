@@ -49,12 +49,13 @@ type Message struct {
 	Role      string     `json:"role"`
 	ReplyTo   *uuid.UUID `json:"reply_to"`
 	Content   string     `json:"content"`
+	HasImage  bool       `json:"has_image"`
 	Cards     []Card     `json:"cards"`
 	Status    string     `json:"status"`
 	CreatedAt time.Time  `json:"created_at"`
 }
 
-const messageColumns = `id, role, reply_to, content, cards, status, created_at`
+const messageColumns = `id, role, reply_to, content, has_image, cards, status, created_at`
 
 // ToolUse is a compact record of a tool call kept for follow-up questions.
 type ToolUse struct {
@@ -68,6 +69,7 @@ type ToolUse struct {
 // Turn is one question with its answer.
 type Turn struct {
 	Question string
+	HasImage bool
 	Answer   string
 	Tools    []ToolUse
 }
@@ -96,20 +98,21 @@ func NewStore(pool postgres.Pool) *Store { return &Store{pool: pool} }
 
 // Begin saves a question and an empty running reply. When the same question was sent
 // before it returns the existing reply with isNew false.
-func (s *Store) Begin(ctx context.Context, a actor.Actor, id uuid.UUID, content string) (reply Message, isNew bool, err error) {
+func (s *Store) Begin(ctx context.Context, a actor.Actor, id uuid.UUID, content string, hasImage bool) (reply Message, isNew bool, err error) {
 	err = postgres.InTx(ctx, s.pool, func(tx pgx.Tx) error {
 		// The lock keeps two devices from starting two turns at once.
 		if _, err := tx.Exec(ctx, `SELECT 1 FROM users WHERE id = $1 FOR NO KEY UPDATE`, a.UserID); err != nil {
 			return fmt.Errorf("lock user: %w", err)
 		}
 		type row struct {
-			UserID  uuid.UUID
-			Role    string
-			Content string
+			UserID   uuid.UUID
+			Role     string
+			Content  string
+			HasImage bool
 		}
-		existing, err := postgres.One[row](ctx, tx, `SELECT user_id, role, content FROM ai_messages WHERE id = $1`, id)
+		existing, err := postgres.One[row](ctx, tx, `SELECT user_id, role, content, has_image FROM ai_messages WHERE id = $1`, id)
 		if err == nil {
-			if existing.UserID != a.UserID || existing.Role != "user" || existing.Content != content {
+			if existing.UserID != a.UserID || existing.Role != "user" || existing.Content != content || existing.HasImage != hasImage {
 				return apperr.New(apperr.IDConflict, "This id is already in use.")
 			}
 			reply, err = postgres.One[Message](ctx, tx, `SELECT `+messageColumns+` FROM ai_messages WHERE reply_to = $1`, id)
@@ -121,7 +124,7 @@ func (s *Store) Begin(ctx context.Context, a actor.Actor, id uuid.UUID, content 
 		if err := requireIdle(ctx, tx, a); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO ai_messages (id, user_id, role, content) VALUES ($1, $2, 'user', $3)`, id, a.UserID, content); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO ai_messages (id, user_id, role, content, has_image) VALUES ($1, $2, 'user', $3, $4)`, id, a.UserID, content, hasImage); err != nil {
 			return fmt.Errorf("store question: %w", err)
 		}
 		isNew = true
@@ -163,10 +166,11 @@ func (s *Store) Recover(ctx context.Context) error {
 func (s *Store) Turns(ctx context.Context, a actor.Actor, before uuid.UUID, limit int) ([]Turn, error) {
 	type row struct {
 		Question    string
+		HasImage    bool
 		Answer      string
 		ToolSummary []ToolUse
 	}
-	rows, err := postgres.All[row](ctx, s.pool, `SELECT q.content AS question, r.content AS answer, r.tool_summary
+	rows, err := postgres.All[row](ctx, s.pool, `SELECT q.content AS question, q.has_image, r.content AS answer, r.tool_summary
 		FROM ai_messages r JOIN ai_messages q ON q.id = r.reply_to
 		WHERE r.user_id = $1 AND r.id <> $2
 		ORDER BY r.created_at DESC LIMIT $3`, a.UserID, before, limit)
@@ -190,19 +194,24 @@ func (s *Store) Turns(ctx context.Context, a actor.Actor, before uuid.UUID, limi
 	for index, item := range rows {
 		for position, use := range item.ToolSummary {
 			if use.ActionID != nil {
-				item.ToolSummary[position].Status = states[*use.ActionID].Status
+				current := states[*use.ActionID]
+				item.ToolSummary[position].Status = current.Status
+				if use.Tool == "receipt_create" && len(current.Arguments) > 0 {
+					item.ToolSummary[position].Arguments = current.Arguments
+				}
 			}
 		}
-		turns[index] = Turn{Question: item.Question, Answer: item.Answer, Tools: item.ToolSummary}
+		turns[index] = Turn{Question: item.Question, HasImage: item.HasImage, Answer: item.Answer, Tools: item.ToolSummary}
 	}
 	return turns, nil
 }
 
 // state is what became of an action.
 type state struct {
-	ID     uuid.UUID
-	Status string
-	UndoID *uuid.UUID
+	ID        uuid.UUID
+	Status    string
+	UndoID    *uuid.UUID
+	Arguments json.RawMessage
 }
 
 // actionStates reads actions, treating a change the user undid as undone.
@@ -212,7 +221,7 @@ func (s *Store) actionStates(ctx context.Context, userID uuid.UUID, ids []uuid.U
 		return states, nil
 	}
 	rows, err := postgres.All[state](ctx, s.pool, `SELECT x.id, CASE WHEN c.undone_at IS NOT NULL THEN 'undone' ELSE x.status END AS status,
-		CASE WHEN c.undone_at IS NULL THEN c.id END AS undo_id
+		CASE WHEN c.undone_at IS NULL THEN c.id END AS undo_id, x.arguments
 		FROM ai_actions x LEFT JOIN change_sets c ON c.id = x.change_set_id WHERE x.user_id = $1 AND x.id = ANY($2)`, userID, ids)
 	for _, item := range rows {
 		states[item.ID] = item
@@ -220,7 +229,7 @@ func (s *Store) actionStates(ctx context.Context, userID uuid.UUID, ids []uuid.U
 	return states, err
 }
 
-// refresh updates the status and undo link of every card.
+// refresh updates the status, undo link, and latest receipt payload of every card.
 func (s *Store) refresh(ctx context.Context, userID uuid.UUID, messages []Message) error {
 	var ids []uuid.UUID
 	for _, message := range messages {
@@ -239,6 +248,9 @@ func (s *Store) refresh(ctx context.Context, userID uuid.UUID, messages []Messag
 			if card.ActionID != nil {
 				current := states[*card.ActionID]
 				message.Cards[index].Status, message.Cards[index].UndoID = current.Status, current.UndoID
+				if card.Type == "receipt" && len(current.Arguments) > 0 {
+					message.Cards[index].Payload = current.Arguments
+				}
 			}
 		}
 	}
@@ -355,10 +367,58 @@ func tokensSince(ctx context.Context, q postgres.Querier, a actor.Actor, day cal
 }
 
 // AddAction records a finished change, or a proposal when changeSet is nil and status
-// is Pending.
-func (s *Store) AddAction(ctx context.Context, a actor.Actor, messageID uuid.UUID, tool string, arguments json.RawMessage, status string, changeSet *uuid.UUID) (uuid.UUID, error) {
-	return postgres.Scalar[uuid.UUID](ctx, s.pool, `INSERT INTO ai_actions (user_id, message_id, tool, arguments, status, change_set_id)
-		VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`, a.UserID, messageID, tool, []byte(arguments), status, changeSet)
+// is Pending. When replaces is set, that prior pending action of the same tool is
+// cancelled in the same transaction. When cancelPrior is true, all earlier pending
+// actions of the same tool for this user are cancelled in the same transaction.
+func (s *Store) AddAction(ctx context.Context, a actor.Actor, messageID uuid.UUID, tool string, arguments json.RawMessage, status string, changeSet, replaces *uuid.UUID, cancelPrior bool) (uuid.UUID, error) {
+	if replaces == nil && !cancelPrior {
+		return postgres.Scalar[uuid.UUID](ctx, s.pool, `INSERT INTO ai_actions (user_id, message_id, tool, arguments, status, change_set_id)
+			VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`, a.UserID, messageID, tool, []byte(arguments), status, changeSet)
+	}
+	var id uuid.UUID
+	err := postgres.InTx(ctx, s.pool, func(tx pgx.Tx) error {
+		if replaces != nil {
+			tag, err := tx.Exec(ctx, `UPDATE ai_actions SET status = 'cancelled', updated_at = now()
+				WHERE user_id = $1 AND id = $2 AND tool = $3 AND status = 'pending'`, a.UserID, *replaces, tool)
+			if err != nil {
+				return fmt.Errorf("cancel replaced action: %w", err)
+			}
+			if tag.RowsAffected() == 0 {
+				return apperr.New(apperr.ActionNotPending, "This action was already decided.")
+			}
+		} else if cancelPrior {
+			if _, err := tx.Exec(ctx, `UPDATE ai_actions SET status = 'cancelled', updated_at = now()
+				WHERE user_id = $1 AND tool = $2 AND status = 'pending'`, a.UserID, tool); err != nil {
+				return fmt.Errorf("cancel prior actions: %w", err)
+			}
+		}
+		var err error
+		id, err = postgres.Scalar[uuid.UUID](ctx, tx, `INSERT INTO ai_actions (user_id, message_id, tool, arguments, status, change_set_id)
+			VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`, a.UserID, messageID, tool, []byte(arguments), status, changeSet)
+		return err
+	})
+	return id, err
+}
+
+// Pending returns a pending action without changing its status.
+func (s *Store) Pending(ctx context.Context, a actor.Actor, id uuid.UUID) (Action, error) {
+	type row struct {
+		ID        uuid.UUID
+		Tool      string
+		Arguments json.RawMessage
+		Status    string
+	}
+	item, err := postgres.One[row](ctx, s.pool, `SELECT id, tool, arguments, status FROM ai_actions WHERE user_id = $1 AND id = $2`, a.UserID, id)
+	if postgres.NotFound(err) {
+		return Action{}, apperr.Missing("The action")
+	}
+	if err != nil {
+		return Action{}, err
+	}
+	if item.Status != Pending {
+		return Action{}, apperr.New(apperr.ActionNotPending, "This action was already decided.")
+	}
+	return Action{ID: item.ID, Tool: item.Tool, Arguments: item.Arguments}, nil
 }
 
 // Decide moves a pending action to a new state. Only one caller can succeed, so a
@@ -379,9 +439,17 @@ func (s *Store) Decide(ctx context.Context, a actor.Actor, id uuid.UUID, status 
 	return action, apperr.New(apperr.ActionNotPending, "This action was already decided.")
 }
 
-// Settle records the outcome of a confirmed action.
-func (s *Store) Settle(ctx context.Context, id uuid.UUID, status string, changeSet *uuid.UUID) error {
-	if _, err := s.pool.Exec(ctx, `UPDATE ai_actions SET status = $2, change_set_id = $3, updated_at = now() WHERE id = $1`, id, status, changeSet); err != nil {
+// Settle records the outcome of a confirmed action and optionally updates its stored arguments.
+func (s *Store) Settle(ctx context.Context, id uuid.UUID, status string, changeSet *uuid.UUID, arguments json.RawMessage) error {
+	var err error
+	if len(arguments) > 0 {
+		_, err = s.pool.Exec(ctx, `UPDATE ai_actions SET status = $2, change_set_id = $3, arguments = $4, updated_at = now() WHERE id = $1`,
+			id, status, changeSet, []byte(arguments))
+	} else {
+		_, err = s.pool.Exec(ctx, `UPDATE ai_actions SET status = $2, change_set_id = $3, updated_at = now() WHERE id = $1`,
+			id, status, changeSet)
+	}
+	if err != nil {
 		return fmt.Errorf("settle action: %w", err)
 	}
 	return nil

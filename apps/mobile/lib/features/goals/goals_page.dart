@@ -238,10 +238,19 @@ class _EntryRow extends ConsumerWidget {
 /// Adds or edits a goal.
 class GoalForm extends ConsumerStatefulWidget {
   /// Creates the form.
-  const GoalForm({this.goal, super.key});
+  const GoalForm({this.goal, this.initialName, this.initialTargetAmount, this.initialTargetDate, super.key});
 
   /// The goal to edit, or null for a new one.
   final Goal? goal;
+
+  /// Prefilled goal name when creating from spending advice.
+  final String? initialName;
+
+  /// Prefilled target amount string when creating from spending advice.
+  final String? initialTargetAmount;
+
+  /// Prefilled target date (YYYY-MM-DD) when creating from spending advice.
+  final String? initialTargetDate;
 
   @override
   ConsumerState<GoalForm> createState() => _GoalFormState();
@@ -250,15 +259,15 @@ class GoalForm extends ConsumerStatefulWidget {
 class _GoalFormState extends FormState<GoalForm> {
   Goal? get _saved => widget.goal;
 
-  late final TextEditingController _name = field(_saved?.name);
+  late final TextEditingController _name = field(_saved?.name ?? widget.initialName);
   late final TextEditingController _note = field(_saved?.note);
   late Look _look = _saved == null ? (icon: 'shield', color: '#1F9254') : (icon: _saved!.icon, color: _saved!.color);
   late AmountInput _target;
-  late bool _open = _saved != null && _saved!.targetDate == null;
-  late String _due = _saved?.targetDate ?? monthRange(addMonths(monthOf(l.today), 6)).to;
+  late bool _open = _saved != null ? _saved!.targetDate == null : (widget.initialName != null && widget.initialTargetDate == null);
+  late String _due = _saved?.targetDate ?? widget.initialTargetDate ?? monthRange(addMonths(monthOf(l.today), 6)).to;
 
   @override
-  void prepare() => _target = AmountInput.saved(_saved?.targetAmount, l.separators, max: maxBalance);
+  void prepare() => _target = AmountInput.saved(_saved?.targetAmount ?? widget.initialTargetAmount, l.separators, max: maxBalance);
 
   @override
   String get snapshot => [_name.text, _note.text, _look, _target.text, _open, _due].join('|');

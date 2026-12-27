@@ -16,6 +16,7 @@ import (
 	"simo/server/internal/ai/agent"
 	"simo/server/internal/ai/conversation"
 	"simo/server/internal/ai/llm"
+	"simo/server/internal/ai/memory"
 	"simo/server/internal/ai/tools"
 	"simo/server/internal/apperr"
 	"simo/server/internal/config"
@@ -28,13 +29,22 @@ const heartbeatInterval = 15 * time.Second
 
 // Module is the assistant with its routes.
 type Module struct {
-	store *conversation.Store
-	agent *agent.Service // nil when the assistant is off
+	store    *conversation.Store
+	memories *memory.Service
+	agent    *agent.Service // nil when the assistant is off
+}
+
+// memoryList is the response of GET /ai/memories.
+type memoryList struct {
+	Items []memory.Memory `json:"items"`
+	Limit int             `json:"limit"`
 }
 
 // New builds the module. A nil model means the provider from the configuration.
 func New(cfg config.AI, pool postgres.Pool, services tools.Services, model llm.Client) *Module {
-	module := &Module{store: conversation.NewStore(pool)}
+	memories := memory.NewService(pool, services.Changes)
+	services.Memories = memories
+	module := &Module{store: conversation.NewStore(pool), memories: memories}
 	if !cfg.Enabled {
 		return module
 	}
@@ -56,8 +66,18 @@ func (m *Module) Register(streams, private gin.IRouter) {
 	private.GET("/ai/messages", m.list)
 	private.DELETE("/ai/messages", m.clear)
 	private.POST("/ai/messages/:id/stop", m.stop)
-	private.POST("/ai/actions/:id/confirm", m.decide(func(s *agent.Service) decision { return s.Confirm }))
-	private.POST("/ai/actions/:id/cancel", m.decide(func(s *agent.Service) decision { return s.Cancel }))
+	private.POST("/ai/actions/:id/confirm", m.confirm)
+	private.POST("/ai/actions/:id/cancel", m.cancel)
+	private.GET("/ai/memories", httpserver.Read(func(ctx context.Context, a actor.Actor) (memoryList, error) {
+		items, err := m.memories.List(ctx, a)
+		if items == nil {
+			items = []memory.Memory{}
+		}
+		return memoryList{Items: items, Limit: memory.Limit}, err
+	}))
+	private.POST("/ai/memories", httpserver.Create(m.memories.Create))
+	private.PATCH("/ai/memories/:id", httpserver.Update(m.memories.Update))
+	private.DELETE("/ai/memories/:id", httpserver.Delete(m.memories.Delete))
 }
 
 func (m *Module) requireEnabled(c *gin.Context) {
@@ -73,6 +93,7 @@ func (m *Module) send(c *gin.Context) {
 	var input struct {
 		ID      uuid.UUID `json:"id"`
 		Content string    `json:"content"`
+		Image   []byte    `json:"image"`
 	}
 	if !httpserver.Bind(c, &input) {
 		return
@@ -81,7 +102,7 @@ func (m *Module) send(c *gin.Context) {
 		httpserver.Fail(c, apperr.Invalid("id", "REQUIRED"))
 		return
 	}
-	turn, err := m.agent.Send(c.Request.Context(), httpserver.Actor(c), input.ID, input.Content)
+	turn, err := m.agent.Send(c.Request.Context(), httpserver.Actor(c), input.ID, input.Content, input.Image)
 	if err != nil {
 		httpserver.Fail(c, err)
 		return
@@ -165,23 +186,40 @@ func (m *Module) stop(c *gin.Context) {
 	httpserver.OK(c, gin.H{"id": id})
 }
 
-type decision = func(context.Context, actor.Actor, uuid.UUID) (agent.Outcome, error)
-
-// decide serves confirm and cancel. The agent is looked up per request because it is
-// nil when the module is off.
-func (m *Module) decide(pick func(*agent.Service) decision) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		id, ok := httpserver.ID(c)
-		if !ok {
-			return
-		}
-		outcome, err := pick(m.agent)(c.Request.Context(), httpserver.Actor(c), id)
-		if err != nil {
-			httpserver.Fail(c, err)
-			return
-		}
-		httpserver.Changed(c, outcome, outcome.UndoID)
+// confirm runs a pending action, optionally with edited receipt arguments.
+func (m *Module) confirm(c *gin.Context) {
+	id, ok := httpserver.ID(c)
+	if !ok {
+		return
 	}
+	var input struct {
+		Arguments json.RawMessage `json:"arguments"`
+	}
+	if c.Request.ContentLength != 0 {
+		if !httpserver.Bind(c, &input) {
+			return
+		}
+	}
+	outcome, err := m.agent.Confirm(c.Request.Context(), httpserver.Actor(c), id, input.Arguments)
+	if err != nil {
+		httpserver.Fail(c, err)
+		return
+	}
+	httpserver.Changed(c, outcome, outcome.UndoID)
+}
+
+// cancel drops a pending action.
+func (m *Module) cancel(c *gin.Context) {
+	id, ok := httpserver.ID(c)
+	if !ok {
+		return
+	}
+	outcome, err := m.agent.Cancel(c.Request.Context(), httpserver.Actor(c), id)
+	if err != nil {
+		httpserver.Fail(c, err)
+		return
+	}
+	httpserver.Changed(c, outcome, outcome.UndoID)
 }
 
 // clear deletes the whole chat.

@@ -18,6 +18,7 @@ import '../../ui/sheet.dart';
 import '../../ui/theme.dart';
 import '../transactions/transaction_form.dart';
 import '../transactions/transaction_rows.dart';
+import 'regular_page.dart';
 
 /// Reads the schedule of a rule.
 Schedule scheduleOf(RecurringRule rule) => Schedule(frequency: rule.frequency, every: rule.every, weekdays: rule.weekdays, monthDay: rule.monthDay);
@@ -31,6 +32,8 @@ class RecurringPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = ref.watch(l10nProvider);
     final rules = ref.recurring;
+    final regular = ref.regularPayments.value;
+    final showRegular = regular != null && (regular.found.isNotEmpty || regular.tracked.isNotEmpty);
     final data = rules.value;
     void add() => openPage<void>(context, const RecurringForm());
     return SheetPage(
@@ -38,6 +41,7 @@ class RecurringPage extends ConsumerWidget {
       actions: [IconAction(LineIcon.plus, label: l.t('recurring.add'), onPressed: add)],
       header: HeaderFigure(l.t('recurring.upcoming', {'days': data?.days ?? 30}), l.money(data?.upcomingExpense ?? 0)),
       children: [
+        if (showRegular) ...[_RegularBanner(regular), const SizedBox(height: 10)],
         Load(
           rules,
           heights: const [136, 136, 136],
@@ -51,6 +55,64 @@ class RecurringPage extends ConsumerWidget {
                 ),
         ),
       ],
+    );
+  }
+}
+
+class _RegularBanner extends ConsumerWidget {
+  const _RegularBanner(this.regular);
+
+  final RegularPayments regular;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = ref.watch(l10nProvider);
+    return Material(
+      color: Palette.soft,
+      borderRadius: BorderRadius.circular(24),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => openPage<void>(context, const RegularPage()),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 64),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Row(
+              children: [
+                const Line(LineIcon.refreshCw, size: 24, color: Palette.brand),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(l.t('regular.title'), style: Styles.strong),
+                      Text(
+                        l.t('regular.perYearAmount', {'amount': l.money(regular.yearly)}),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Styles.small.copyWith(color: const Color(0xFF3D5451)),
+                      ),
+                    ],
+                  ),
+                ),
+                if (regular.found.isNotEmpty) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    decoration: BoxDecoration(color: Palette.brand, borderRadius: BorderRadius.circular(10)),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    child: Text(
+                      l.t('regular.new', {'count': regular.found.length}),
+                      style: Styles.small.copyWith(color: Colors.white, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+                const SizedBox(width: 8),
+                const Line(LineIcon.chevronRight, size: 18, color: Palette.muted),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -151,10 +213,13 @@ final _previewProvider = FutureProvider.autoDispose.family<String, ({Schedule sc
 /// Adds or edits a recurring rule.
 class RecurringForm extends ConsumerStatefulWidget {
   /// Creates the form.
-  const RecurringForm({this.rule, super.key});
+  const RecurringForm({this.rule, this.draft, super.key});
 
   /// The rule to edit, or null for a new one.
   final RecurringRule? rule;
+
+  /// A detected regular payment used to pre-fill a new rule.
+  final RegularPayment? draft;
 
   @override
   ConsumerState<RecurringForm> createState() => _RecurringFormState();
@@ -162,20 +227,21 @@ class RecurringForm extends ConsumerStatefulWidget {
 
 class _RecurringFormState extends FormState<RecurringForm> {
   RecurringRule? get _saved => widget.rule;
+  RegularPayment? get _draft => _saved == null ? widget.draft : null;
 
-  late String _kind = _saved?.kind ?? 'expense';
-  late final TextEditingController _name = field(_saved?.name);
+  late String _kind = _saved?.kind ?? _draft?.kind ?? 'expense';
+  late final TextEditingController _name = field(_saved?.name ?? _draft?.name);
   late AmountInput _amount;
-  late String? _categoryId = _saved?.categoryId;
-  late String? _walletId = _saved?.walletId ?? defaultWallet(ref.read(walletsNowProvider))?.id;
-  late String _frequency = _saved?.frequency ?? 'month';
+  late String? _categoryId = _saved?.categoryId ?? _draft?.categoryId;
+  late String? _walletId = _saved?.walletId ?? _draft?.walletId ?? defaultWallet(ref.read(walletsNowProvider))?.id;
+  late String _frequency = _saved?.frequency ?? _draft?.frequency ?? 'month';
   late int _every = _saved?.every ?? 1;
-  late List<int> _weekdays = _saved?.weekdays ?? allWeekdays;
-  late int _monthDay = _saved?.monthDay ?? int.parse(l.today.substring(8));
-  String? _start;
+  late List<int> _weekdays = _saved?.weekdays ?? (_draft?.frequency == 'week' ? [weekday(_draft!.nextOn)] : allWeekdays);
+  late int _monthDay = _saved?.monthDay ?? int.parse((_draft?.nextOn ?? l.today).substring(8));
+  late String? _start = _draft?.nextOn;
 
   @override
-  void prepare() => _amount = AmountInput.saved(_saved?.amount, l.separators);
+  void prepare() => _amount = AmountInput.saved(_saved?.amount ?? _draft?.amount, l.separators);
 
   @override
   String get snapshot => [_kind, _name.text, _amount.text, _categoryId, _walletId, _schedule, _start].join('|');
@@ -256,11 +322,21 @@ class _RecurringFormState extends FormState<RecurringForm> {
         leave: Leave.close,
         actions: [if (_saved != null) DeleteAction(label: l.t('common.delete'), onPressed: _delete)],
         header: AmountHeader(label: l.t('common.amount'), input: _amount, l: l, onChanged: (amount) => setState(() => _amount = amount)),
-        bottom: ButtonRow(
-          flex: _saved == null ? const [] : const [5, 8],
+        bottom: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            if (_saved != null) MainButton(l.t('recurring.runNow'), kind: ButtonKind.soft, onPressed: _runNow),
-            MainButton(l.t('common.save'), onPressed: _save),
+            if (_draft != null && next != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Text(l.t('regular.from', {'date': l.soon(next)}), textAlign: TextAlign.center, style: Styles.small),
+              ),
+            ButtonRow(
+              flex: _saved == null ? const [] : const [5, 8],
+              children: [
+                if (_saved != null) MainButton(l.t('recurring.runNow'), kind: ButtonKind.soft, onPressed: _runNow),
+                MainButton(l.t('common.save'), onPressed: _save),
+              ],
+            ),
           ],
         ),
         children: [

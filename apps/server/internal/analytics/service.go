@@ -17,6 +17,7 @@ import (
 	"simo/server/internal/postgres"
 	"simo/server/internal/recurring"
 	"simo/server/internal/transaction"
+	"simo/server/internal/undo"
 	"simo/server/internal/wallet"
 )
 
@@ -28,6 +29,7 @@ const (
 // Service answers questions about a user's money.
 type Service struct {
 	pool         postgres.Pool
+	changes      *undo.Manager
 	wallets      *wallet.Service
 	categories   *category.Service
 	transactions *transaction.Service
@@ -36,9 +38,12 @@ type Service struct {
 }
 
 // NewService creates the analytics service on top of the modules that own the data.
-func NewService(pool postgres.Pool, wallets *wallet.Service, categories *category.Service,
+func NewService(pool postgres.Pool, changes *undo.Manager, wallets *wallet.Service, categories *category.Service,
 	transactions *transaction.Service, rules *recurring.Service, goals *goal.Service) *Service {
-	return &Service{pool: pool, wallets: wallets, categories: categories, transactions: transactions, rules: rules, goals: goals}
+	return &Service{
+		pool: pool, changes: changes, wallets: wallets, categories: categories,
+		transactions: transactions, rules: rules, goals: goals,
+	}
 }
 
 // CategoryTotal is one category's part of a month. The id is nil for money without a

@@ -5,11 +5,15 @@ import { streamAnswer } from '../../api/stream.ts'
 import type { ChatCard, ChatPage } from '../../api/types.ts'
 import { newId } from '../../lib/uuid.ts'
 import { readAllowance } from './allowance.ts'
+import { stripDataUrl } from './photo.ts'
+
+const maxCachedPhotos = 5
 
 /** An answer that is still arriving. */
 export interface LiveTurn {
   id: string
   question: string
+  image?: string
   replyId: string | null
   tool: string | null
   text: string
@@ -46,6 +50,8 @@ export function reduceTurn(turn: LiveTurn, name: string, data: Record<string, un
 export function useChat(search: string) {
   const client = useQueryClient()
   const [live, setLive] = useState<LiveTurn | null>(null)
+  const [photos, setPhotos] = useState<Record<string, string>>({})
+  const photoOrder = useRef<string[]>([])
   const stream = useRef<AbortController | null>(null)
   const history = useInfiniteQuery({
     queryKey: [messagesKey, search],
@@ -71,14 +77,27 @@ export function useChat(search: string) {
   // Leaving the page only stops listening. The server finishes the answer.
   useEffect(() => () => stream.current?.abort(), [])
 
+  const rememberPhoto = useCallback((id: string, dataUrl: string) => {
+    const order = photoOrder.current.filter((item) => item !== id)
+    order.push(id)
+    const evicted = order.length > maxCachedPhotos ? order.shift() : undefined
+    photoOrder.current = order
+    setPhotos((prev) => {
+      const next = { ...prev, [id]: dataUrl }
+      if (evicted) delete next[evicted]
+      return next
+    })
+  }, [])
+
   const ask = useCallback(
-    async (question: string, id = newId()): Promise<LiveTurn | null> => {
+    async (question: string, id = newId(), image?: string): Promise<LiveTurn | null> => {
+      if (image) rememberPhoto(id, image)
       const controller = new AbortController()
       stream.current = controller
-      let turn: LiveTurn = { id, question, replyId: null, tool: null, text: '', cards: [], ended: false, error: null }
+      let turn: LiveTurn = { id, question, image, replyId: null, tool: null, text: '', cards: [], ended: false, error: null }
       setLive(turn)
       try {
-        for await (const { name, data } of streamAnswer(id, question, controller.signal)) {
+        for await (const { name, data } of streamAnswer(id, question, controller.signal, image ? stripDataUrl(image) : undefined)) {
           turn = reduceTurn(turn, name, data)
           setLive(turn)
         }
@@ -93,11 +112,13 @@ export function useChat(search: string) {
       if (turn.replyId) setLive((current) => (current?.id === id ? null : current))
       return turn
     },
-    [client],
+    [client, rememberPhoto],
   )
   const clear = async () => {
     const reply = await api.delete<{ deleted: boolean }>(messagesKey)
     setLive(null)
+    setPhotos({})
+    photoOrder.current = []
     // Earlier searches still hold deleted messages.
     client.removeQueries({ queryKey: [messagesKey], type: 'inactive' })
     return reply
@@ -106,5 +127,15 @@ export function useChat(search: string) {
     if (live?.replyId) await api.post(`${messagesKey}/${live.replyId}/stop`)
   }
 
-  return { history, messages: live ? messages.filter((message) => message.id !== live.id && message.reply_to !== live.id) : messages, live, ask, clear, stop, allowance, rememberedFrom: history.data?.pages[0]?.data.remembered_from }
+  return {
+    history,
+    messages: live ? messages.filter((message) => message.id !== live.id && message.reply_to !== live.id) : messages,
+    live,
+    photos,
+    ask,
+    clear,
+    stop,
+    allowance,
+    rememberedFrom: history.data?.pages[0]?.data.remembered_from,
+  }
 }

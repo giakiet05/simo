@@ -102,7 +102,9 @@ Mọi đường dẫn đều cần đăng nhập, trừ `POST /auth/google` và 
 | POST | `/auth/google` | Đăng nhập, lần đầu thì tạo tài khoản và danh mục mặc định | FR-ACC-01, FR-CAT-06 |
 | POST | `/auth/logout` | Hủy phiên hiện tại | FR-ACC-03 |
 | GET | `/me` | Hồ sơ, cài đặt, đã xong bước nào của lần đầu mở app | FR-ACC-02, FR-ACC-04 |
-| PATCH | `/me` | Đổi `language`, `theme`, `currency`, `timezone` | FR-SET-02, FR-SET-03, FR-SET-04 |
+| PATCH | `/me` | Đổi `language`, `theme`, `currency`, `timezone`, `muted_notices` | FR-SET-02, FR-SET-03, FR-SET-04, FR-NTC-09 |
+| GET | `/notices` | Danh sách thông báo chủ động (tối đa 100, mới nhất trước) kèm `unread` | FR-NTC-01, FR-NTC-02, FR-NTC-12 |
+| POST | `/notices/read` | Đánh dấu đã đọc tới một id. Body `{"through": "<uuid>"}` | FR-NTC-06, FR-NTC-11 |
 | POST | `/me/wipe` | Xóa toàn bộ dữ liệu, giữ tài khoản. Body `{"confirm": "DELETE"}` | FR-SET-07 |
 
 ```json
@@ -280,6 +282,8 @@ Hai lệnh `PUT` này luôn áp dụng từ **tháng hiện tại** theo múi gi
 | DELETE | `/recurring-rules/{id}` | Xóa, giữ giao dịch đã tạo | FR-REC-01 |
 | POST | `/recurring-rules/preview` | Tính lần chạy tới khi đang nhập, không lưu | FR-REC-02, FR-REC-06 |
 | POST | `/recurring-rules/{id}/run` | Chạy ngay. Body `{"transaction_id": "..."}` | FR-REC-05 |
+| GET | `/regular-payments` | Khoản chi trả đều mới tìm thấy và đang có định kỳ, kèm tổng mỗi năm | FR-REG-01, FR-REG-02, FR-REG-08 |
+| POST | `/regular-payments/ignore` | Bỏ qua một khoản gợi ý. Body `{"key": "..."}`, trả `meta.undo_id` | FR-REG-05 |
 
 ```json
 // POST /recurring-rules
@@ -384,15 +388,20 @@ Danh sách công cụ và luật xác nhận: [ai-assistant-design.md](ai-assist
 | Lệnh | Đường dẫn | Việc | Yêu cầu |
 |---|---|---|---|
 | GET | `/ai/messages?cursor=&q=` | Lịch sử chat, tìm theo chữ, hạn mức còn lại | FR-AI-11, FR-AI-14 |
-| POST | `/ai/messages` | Gửi tin, trả lời dạng SSE | FR-AI-02, FR-AI-03, FR-AI-05, FR-AI-06, FR-AI-07, FR-AI-08, FR-AI-09, FR-AI-10 |
+| POST | `/ai/messages` | Gửi tin (có thể kèm ảnh hóa đơn), trả lời dạng SSE | FR-AI-02, FR-AI-03, FR-AI-05, FR-AI-06, FR-AI-07, FR-AI-08, FR-AI-09, FR-AI-10, FR-AI-15, FR-AI-17 |
 | POST | `/ai/messages/{id}/stop` | Dừng lượt đang chạy, giữ những gì đã làm | FR-AI-13 |
-| POST | `/ai/actions/{id}/confirm` | Đồng ý thao tác đang chờ | FR-AI-04 |
-| POST | `/ai/actions/{id}/cancel` | Bỏ thao tác đang chờ | FR-AI-04 |
+| POST | `/ai/actions/{id}/confirm` | Đồng ý thao tác đang chờ (có thể kèm `arguments` đã sửa cho thẻ `receipt`) | FR-AI-04, FR-AI-15, FR-AI-17 |
+| POST | `/ai/actions/{id}/cancel` | Bỏ thao tác đang chờ | FR-AI-04, FR-AI-15, FR-AI-17 |
 | DELETE | `/ai/messages` | Xóa toàn bộ đoạn chat. Đang trả lời dở thì báo `AI_BUSY` | FR-AI-12 |
+| GET | `/ai/memories` | Danh sách điều AI nhớ (`{ "items": [...], "limit": 50 }`), mới sửa nhất trước | FR-AI-16 |
+| POST | `/ai/memories` | Thêm điều AI nhớ (`{ "id"?, "content" }`), có `undo_id` | FR-AI-16 |
+| PATCH | `/ai/memories/{id}` | Sửa một điều AI nhớ (`{ "content" }`), có `undo_id` | FR-AI-16 |
+| DELETE | `/ai/memories/{id}` | Xóa một điều AI nhớ, có `undo_id` | FR-AI-16 |
 
 ```json
-// POST /ai/messages. Giọng nói được chuyển thành chữ trên máy trước khi gửi
-{ "id": "...", "content": "Cơm gà 45k momo, gửi xe 20k tiền mặt" }
+// POST /ai/messages. Giọng nói được chuyển thành chữ trên máy trước khi gửi.
+// image (base64 JPEG/PNG, tối đa 4 MB và 5 triệu điểm ảnh) là tùy chọn; có ảnh thì content được để trống.
+{ "id": "...", "content": "Cơm gà 45k momo, gửi xe 20k tiền mặt", "image": "<base64>" }
 ```
 
 Sự kiện trong stream:

@@ -89,8 +89,8 @@ class Api {
   }
 
   /// Opens a stream of server-sent events. Cancelling the subscription closes the connection.
-  Stream<ServerEvent> events(String method, String path, [Json? body]) async* {
-    final response = await _send(method, path, body);
+  Stream<ServerEvent> events(String method, String path, [Json? body, Duration? timeout]) async* {
+    final response = await _send(method, path, body, timeout);
     try {
       yield* readEvents(response.stream.transform(utf8.decoder));
     } on http.ClientException {
@@ -106,7 +106,7 @@ class Api {
     return Reply(json['data'], undoId: meta?['undo_id'] as String?, nextCursor: meta?['next_cursor'] as String?);
   }
 
-  Future<http.StreamedResponse> _send(String method, String path, [Json? body]) async {
+  Future<http.StreamedResponse> _send(String method, String path, [Json? body, Duration? timeout]) async {
     final request = http.Request(method, Uri.parse(_base + path));
     final session = token();
     if (session != null) request.headers['Authorization'] = 'Bearer $session';
@@ -114,7 +114,7 @@ class Api {
       request.headers['Content-Type'] = 'application/json';
       request.body = jsonEncode(body);
     }
-    final response = await _guard(_client.send(request));
+    final response = await _guard(_client.send(request), timeout);
     if (response.statusCode < 400) {
       onReached(reached: true);
       return response;
@@ -136,9 +136,9 @@ class Api {
   }
 
   /// Turns every kind of connection failure into an [OfflineError].
-  Future<T> _guard<T>(Future<T> work) async {
+  Future<T> _guard<T>(Future<T> work, [Duration? timeout]) async {
     try {
-      return await work.timeout(_timeout);
+      return await work.timeout(timeout ?? _timeout);
     } on Exception {
       onReached(reached: false);
       throw const OfflineError();

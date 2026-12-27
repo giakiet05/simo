@@ -231,6 +231,7 @@ Cột **Màn hình** ghi tên tệp trong `design/canvas/`, bỏ đuôi `.dc.htm
 | FR-REC-04 | Server tự tạo giao dịch khi tới ngày, kể cả khi không ai mở app. Nội dung luôn là "Định kỳ:" kèm tên khoản, ví dụ "Định kỳ: Tiền nhà"; "Chạy ngay" cũng vậy. | | Đổi |
 | FR-REC-05 | "Chạy ngay" để tạo giao dịch lập tức. | TaoDinhKy, WebDinhKyForm | Cũ |
 | FR-REC-06 | Hiện lần chạy tới và tổng sắp chi trong 30 ngày. | DinhKy, WebDinhKy | Đổi |
+| FR-REC-07 | Soát khoản chi trả đều, tổng mỗi năm, đổi giá, thêm định kỳ hoặc bỏ qua (chi tiết ở [regular-payments.md](regular-payments.md)). | TraDeuDinhKy, TraDeuDanhSach, WebTraDeu | Mới |
 
 ### 5.9. Sổ nợ
 
@@ -275,6 +276,9 @@ Danh sách công cụ, công thức và API nằm ở [ai-assistant-design.md](a
 | FR-AI-12 | Xóa toàn bộ đoạn chat, có hỏi xác nhận, không hoàn tác được. Dữ liệu AI đã ghi vẫn còn. | TroLy, AIDang | Đổi |
 | FR-AI-13 | Hiện việc đang làm, cho dừng giữa chừng. Lưu được một phần thì nói rõ phần nào và cho thử lại. | AIDang | Đổi |
 | FR-AI-14 | Vòng tròn trên thanh tiêu đề cho biết hạn mức còn lại hôm nay. Bấm vào xem phần trăm và giờ đặt lại. Hết hạn mức thì ô nhập nói rõ khi nào dùng lại được. | AIHanMuc, AIHanMucIt, AIHanMucHet | Mới |
+| FR-AI-15 | Quét ảnh hóa đơn trong ô chat, xem và sửa từng món theo danh mục trước khi lưu một lần. Chi tiết ở [receipt-scan.md](receipt-scan.md). | HoaDonThe, HoaDonDuyet, WebHoaDon | Mới |
+| FR-AI-16 | Bộ nhớ của AI: lưu, sửa, quên các điều người dùng dặn qua đoạn chat hoặc trong Cài đặt, áp dụng cho mọi lượt sau. Chi tiết ở [ai-memory.md](ai-memory.md). | NhoCaiDat, NhoDanhSach, NhoSua, NhoTrong, NhoLuu, NhoHoi, WebNho | Mới |
+| FR-AI-17 | Tư vấn chi tiêu: kiểm tra mua một món được hay chưa nên kèm ngày mua được và ảnh hưởng mục tiêu; đề xuất hạn mức danh mục để dư thêm và đặt một lần kèm Hoàn tác. Chi tiết ở [spending-advice.md](spending-advice.md). | TuVanMua, TuVanDuoc, TuVanLuong, TuVanCat, TuVanGiu, WebTuVan | Mới |
 
 ### 5.12. Trạng thái chung
 

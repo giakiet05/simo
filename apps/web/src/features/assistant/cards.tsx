@@ -1,4 +1,4 @@
-import { ArrowRight, Check, ChevronRight, Download, Undo2, X } from 'lucide-react'
+import { ArrowRight, Bookmark, Check, ChevronRight, Download, Undo2, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { api, query } from '../../api/client.ts'
@@ -15,7 +15,8 @@ import { Initial, Tile } from '../../ui/Glyph.tsx'
 import { Row } from '../../ui/layout.tsx'
 import { showToast } from '../../ui/toast.ts'
 import { describeTransaction } from '../transactions/TransactionRows.tsx'
-import type { Adjusted, Named, Payloads, TransactionsSaved, Transferred } from './payloads.ts'
+import type { Adjusted, LimitPlanPayload, Named, Payloads, PurchasePayload, TransactionsSaved, Transferred } from './payloads.ts'
+import { ReceiptCard } from './ReceiptCard.tsx'
 
 const shortList = 5
 
@@ -24,6 +25,8 @@ export interface CardActions {
   /** Sends a new question, for cards with choices. */
   onAsk: (question: string) => void
   busy: boolean
+  /** In-memory receipt photo data URL attached to this turn, if still available. */
+  photo?: string
 }
 
 type Parts = { body: ReactNode; saved?: TextKey; note?: string; link?: { label: string; to: string } }
@@ -31,13 +34,14 @@ type Parts = { body: ReactNode; saved?: TextKey; note?: string; link?: { label: 
 /** Draws one card of an answer: its content, its state and its buttons. */
 export function CardView({ card, ...actions }: { card: ChatCard } & CardActions) {
   const locale = useLocale()
+  if (card.type === 'receipt') return <ReceiptCard card={card} photo={actions.photo} />
   const parts = describe(card, locale, actions)
   if (!parts) return null
   if (card.type === 'choices' || card.type === 'screen' || card.type === 'export') return parts.body
   return (
     <div className="w-full max-w-110 rounded-3xl border border-line px-4 pt-3.5 pb-3">
       {parts.body}
-      {card.type === 'confirm' ? <Decision card={card} /> : <Footer card={card} saved={parts.saved} note={parts.note} link={parts.link} />}
+      {card.type === 'confirm' || card.type === 'limit_plan' ? <Decision card={card} /> : <Footer card={card} saved={parts.saved} note={parts.note} link={parts.link} />}
     </div>
   )
 }
@@ -67,29 +71,52 @@ function Decision({ card }: { card: ChatCard }) {
   const { t } = useLocale()
   const { run, pending } = useAction()
   const [outcome, setOutcome] = useState<ChatCard['status']>()
-  const { operation, preview } = card.payload as Payloads['confirm']
-  const removes = operation.endsWith('delete')
+  const [undoId, setUndoId] = useState<string | undefined>(card.undo_id ?? undefined)
+  const isLimitPlan = card.type === 'limit_plan'
+  const confirmPayload = isLimitPlan ? null : (card.payload as Payloads['confirm'])
+  const removes = Boolean(confirmPayload?.operation.endsWith('delete'))
   const status = outcome ?? card.status
+  const doneKey: TextKey = isLimitPlan ? 'advice.applied' : removes ? 'ai.deleted' : 'ai.confirmed'
+
+  const undo = async () => {
+    if (!undoId) return
+    if (await run(() => api.post(`/undo/${undoId}`))) {
+      setOutcome('undone')
+      setUndoId(undefined)
+    }
+  }
+
   const decide = async (choice: 'confirm' | 'cancel') => {
     const result = await run(() => api.post<{ status: ChatCard['status']; undo_id?: string }>(`/ai/actions/${card.action_id}/${choice}`))
     if (!result) return
     setOutcome(result.status)
-    const undoId = result.undo_id
-    if (undoId) {
-      showToast({ kind: 'ok', text: t(removes ? 'ai.deleted' : 'ai.confirmed'), action: { label: t('common.undo'), run: () => void run(() => api.post(`/undo/${undoId}`)) } })
+    const nextUndoId = result.undo_id
+    if (nextUndoId) {
+      setUndoId(nextUndoId)
+      showToast({ kind: 'ok', text: t(doneKey), action: { label: t('common.undo'), run: () => void run(() => api.post(`/undo/${nextUndoId}`)).then((ok) => { if (ok) { setOutcome('undone'); setUndoId(undefined) } }) } })
     }
   }
   if (status !== 'pending') {
-    const text: TextKey = status === 'done' ? (removes ? 'ai.deleted' : 'ai.confirmed') : status === 'undone' ? 'ai.undone' : status === 'cancelled' ? 'ai.kept' : 'ai.expired'
+    const text: TextKey = status === 'done' ? doneKey : status === 'undone' ? 'ai.undone' : status === 'cancelled' ? 'ai.kept' : 'ai.expired'
     const Icon = status === 'done' ? Check : status === 'undone' ? Undo2 : X
-    return <div className="mt-2 flex min-h-11 items-center gap-2 border-t border-line pt-1 text-sm font-medium text-muted"><Icon aria-hidden="true" size={17} strokeWidth={2.4} />{t(text)}</div>
+    return (
+      <div className="mt-2 flex min-h-11 items-center justify-between gap-3 border-t border-line pt-1 text-sm font-medium">
+        <span className={`flex items-center gap-2 ${status === 'done' && isLimitPlan ? 'text-brand' : 'text-muted'}`}>
+          <Icon aria-hidden="true" size={17} strokeWidth={2.4} />{t(text)}
+        </span>
+        {status === 'done' && isLimitPlan && undoId && (
+          <button type="button" disabled={pending} onClick={undo} className="min-h-11 px-1 font-semibold text-brand">{t('common.undo')}</button>
+        )}
+      </div>
+    )
   }
-  const count = 'count' in preview ? preview.count : 1
+  const preview = confirmPayload?.preview
+  const count = preview && 'count' in preview ? preview.count : 1
   return (
-    <div className="mt-3 mb-1 flex gap-2.5 *:flex-1">
-      <Button kind="soft" size="large" disabled={pending} onClick={() => decide('cancel')}>{t(removes ? 'common.keep' : 'ai.skip')}</Button>
-      <Button kind={removes ? 'danger' : 'primary'} size="large" disabled={pending} onClick={() => decide('confirm')}>
-        {removes ? t('common.delete') : operation === 'transaction_update' && count > 1 ? t('ai.updateAll', { count }) : t('ai.agree')}
+    <div className="mt-3 mb-1 flex gap-2.5">
+      <Button kind="soft" size="large" className="flex-1" disabled={pending} onClick={() => decide('cancel')}>{t(removes ? 'common.keep' : 'ai.skip')}</Button>
+      <Button kind={removes ? 'danger' : 'primary'} size="large" className={isLimitPlan ? 'flex-[1.6]' : 'flex-1'} disabled={pending} onClick={() => decide('confirm')}>
+        {isLimitPlan ? t('advice.apply') : removes ? t('common.delete') : confirmPayload?.operation === 'transaction_update' && count > 1 ? t('ai.updateAll', { count }) : t('ai.agree')}
       </Button>
     </div>
   )
@@ -223,6 +250,7 @@ const screens: Record<string, [string, TextKey]> = {
   overview: ['/', 'nav.overview'], transactions: ['/transactions', 'nav.transactions'], stats: ['/stats', 'nav.stats'], wallets: ['/wallets', 'nav.wallets'],
   categories: ['/categories', 'nav.categories'], debts: ['/debts', 'nav.debts'], goals: ['/goals', 'nav.goals'], recurring: ['/recurring', 'nav.recurring'],
   quick_entries: ['/categories#quick', 'settings.quick'], settings: ['/settings', 'nav.settings'], export: ['/settings', 'settings.export'],
+  memories: ['/settings#memories', 'memory.title'],
 }
 const withDetail = ['wallets', 'categories', 'debts', 'goals']
 
@@ -365,6 +393,18 @@ function describe(card: ChatCard, locale: Locale, { onAsk, busy }: CardActions):
     }
   }
   if (is('recurring_saved', p)) return { body: <><Row icon={<Tile icon={p.category_icon} color={p.category_color} size={38} />} title={p.name} detail={describeSchedule(p, locale)} amount={flow(p.kind, p.amount)} amountClass={kindClass(p.kind)} />{p.is_active ? <Line label={t('recurring.next')} value={relative(p.next_run_on)} /> : <Line label={t('recurring.repeat')} value={t('recurring.off')} />}</>, saved: 'ai.saved' }
+  if (is('memory_saved', p) || is('memory_deleted', p)) {
+    return {
+      body: (
+        <Row
+          icon={<span aria-hidden="true" className="flex size-9.5 shrink-0 items-center justify-center rounded-[13px] bg-soft text-brand"><Bookmark size={20} /></span>}
+          title={p.content}
+          long
+        />
+      ),
+      saved: card.type === 'memory_deleted' ? 'memory.deleted' : 'memory.saved',
+    }
+  }
   if (card.type === 'undone') return { body: <p className="flex items-center gap-2 pb-1 font-medium"><Undo2 aria-hidden="true" size={18} className="text-brand" />{t('ai.undone')}</p> }
   if (is('stats', p)) {
     const { group_by: by, result } = p
@@ -472,6 +512,8 @@ function describe(card: ChatCard, locale: Locale, { onAsk, busy }: CardActions):
       ),
     }
   }
+  if (is('purchase', p)) return { body: <PurchaseBody payload={p} /> }
+  if (is('limit_plan', p)) return { body: <LimitPlanBody payload={p} /> }
   if (is('calculation', p)) return { body: <Big label={p.expression} value={number(Number(p.result))} /> }
   if (is('screen', p)) return { body: <ScreenLink {...p} /> }
   if (is('export', p)) return { body: <ExportLink {...p} /> }
@@ -504,4 +546,150 @@ function Settings({ values: { set } }: { values: TransactionsSaved }) {
   if (!set) return null
   const rows: [TextKey, string | undefined][] = [['common.wallet', set.wallet], ['common.category', set.category], ['common.date', set.occurred_on && relative(set.occurred_on)], ['common.amount', set.amount && money(set.amount)]]
   return rows.map(([label, value]) => value && <Line key={label} label={t(label)} value={value} />)
+}
+
+/** Formats YYYY-MM-DD as day/month without the year, e.g. 5/4. */
+function shortDay(day: string): string {
+  const [, m, d] = day.split('-')
+  return `${Number(d)}/${Number(m)}`
+}
+
+/** Renders the purchase affordability card with one or two comparison columns. */
+function PurchaseBody({ payload }: { payload: PurchasePayload }) {
+  const { t, money, brief, today } = useLocale()
+  const navigate = useNavigate()
+  const { day, wait } = payload
+  const isNo = day.verdict === 'goals' || day.verdict === 'short'
+  const isTight = day.verdict === 'tight'
+  const twoCols = day.verdict !== 'ok' && wait !== null
+  const hasGoals = Number(day.reserved_for_goals) > 0 || (wait !== null && Number(wait.reserved_for_goals) > 0) || day.delays.length > 0
+
+  const badgeClass = isNo ? 'bg-loss-soft text-loss-ink' : isTight ? 'bg-[#FFF3CF] text-[#6E4D00]' : 'bg-gain-soft text-gain-ink'
+  const badgeLabel: TextKey = isNo ? 'advice.no' : isTight ? 'advice.tight' : 'advice.ok'
+  const dayColLabel = day.on === today ? t('advice.today') : t('advice.onDay', { date: shortDay(day.on) })
+
+  const basis = payload.income
+    ? payload.income.day !== null
+      ? t('advice.basis', { income: brief(payload.income.amount), day: payload.income.day, keep: brief(payload.keep) })
+      : t('advice.basisIncome', { income: brief(payload.income.amount), keep: brief(payload.keep) })
+    : t('advice.basisKeep', { keep: brief(payload.keep) })
+
+  const rowGrid = twoCols ? 'grid-cols-[minmax(0,1fr)_auto_auto]' : 'grid-cols-[minmax(0,1fr)_auto]'
+
+  const dataRow = (key: string, label: string, left: string, leftClass: string, right?: string, border = true) => (
+    <div key={key} className={`grid ${rowGrid} items-center gap-x-3 py-2.5 text-sm ${border ? 'border-t border-line' : ''}`}>
+      <span className="min-w-0 break-words text-ink">{label}</span>
+      <span className={`text-right font-semibold whitespace-nowrap ${leftClass}`}>{left}</span>
+      {twoCols && <span className="text-right font-semibold whitespace-nowrap text-ink">{right ?? ''}</span>}
+    </div>
+  )
+
+  return (
+    <div>
+      <div className="flex items-center gap-3 pb-3">
+        <Tile icon="bag" color="#D22F74" size={40} />
+        <div className="min-w-0 flex-1">
+          <div className="truncate font-medium">{payload.name}</div>
+          <div className="mt-0.5 font-semibold">{money(payload.amount)}</div>
+        </div>
+        <span className={`rounded-[10px] px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${badgeClass}`}>{t(badgeLabel)}</span>
+      </div>
+
+      {twoCols && wait && (
+        <div className={`grid ${rowGrid} items-center gap-x-3 border-t border-line pt-2 pb-1 text-xs text-muted`}>
+          <span />
+          <span className="text-right whitespace-nowrap">{dayColLabel}</span>
+          <span className="text-right font-semibold whitespace-nowrap text-brand">{t('advice.wait', { date: shortDay(wait.on) })}</span>
+        </div>
+      )}
+
+      {dataRow(
+        'lowest',
+        twoCols ? t('advice.lowest') : t('advice.lowestOn', { date: shortDay(day.lowest_on) }),
+        brief(day.lowest_balance),
+        Number(day.lowest_balance) < 0 ? 'text-expense' : 'text-ink',
+        wait ? brief(wait.lowest_balance) : undefined,
+        !twoCols,
+      )}
+
+      {hasGoals && isNo && (
+        <>
+          {dataRow(
+            'from-goals',
+            t('advice.fromGoals'),
+            brief(day.from_goals),
+            Number(day.from_goals) > 0 ? 'text-expense' : 'text-ink',
+            wait ? (Number(wait.from_goals) === 0 ? '0' : brief(wait.from_goals)) : undefined,
+          )}
+          {day.delays.map((delay) =>
+            dataRow(
+              `delay-${delay.goal_id}`,
+              delay.name,
+              delay.months !== null ? t('advice.late', { count: delay.months }) : t('advice.missing', { amount: brief(delay.amount) }),
+              'text-expense',
+              t('advice.same'),
+            ),
+          )}
+        </>
+      )}
+
+      {hasGoals && !isNo && (
+        <>
+          {dataRow('reserved', t('advice.reserved'), brief(day.reserved_for_goals), 'text-ink', wait ? brief(wait.reserved_for_goals) : undefined)}
+          {dataRow('free', t('advice.free'), brief(day.free), 'text-ink', wait ? brief(wait.free) : undefined)}
+        </>
+      )}
+
+      {isNo && (
+        <div className="pt-1 pb-2.5">
+          <Button
+            kind="soft"
+            size="large"
+            className="w-full"
+            onClick={() => navigate('/goals', { state: { prefill: { name: payload.name, target_amount: payload.amount, target_date: wait?.on ?? null } } })}
+          >
+            {t('advice.saveFor', { name: payload.name })}
+          </Button>
+        </div>
+      )}
+
+      <div className="border-t border-line pt-2 text-xs text-muted">
+        <div>{basis}</div>
+        {payload.low_confidence && <div className="mt-1">{t('ai.lowConfidence')}</div>}
+      </div>
+    </div>
+  )
+}
+
+/** Renders the proposed monthly category limits table. */
+function LimitPlanBody({ payload }: { payload: LimitPlanPayload }) {
+  const { t, money, brief } = useLocale()
+  const showFreed = payload.save !== null || Number(payload.freed) > 0
+  return (
+    <div>
+      <div className="flex justify-between pb-1 text-xs text-muted">
+        <span>{t('common.category')}</span>
+        <span>{t('advice.limitEach')}</span>
+      </div>
+      {payload.items.map((item) => (
+        <div key={item.category_id} className="flex min-h-14 items-center gap-3">
+          <Tile icon={item.icon} color={item.color} size={38} />
+          <div className="min-w-0 flex-1">
+            <div className="truncate font-medium">{item.name}</div>
+            <div className="text-xs text-muted">{t('advice.usual', { amount: money(item.usual) })}</div>
+          </div>
+          <div className="text-right whitespace-nowrap">
+            <div className="font-semibold">{money(item.limit)}</div>
+            {Number(item.cut) > 0 && <div className="text-xs text-muted">{t('advice.cut', { amount: brief(item.cut) })}</div>}
+          </div>
+        </div>
+      ))}
+      {showFreed && (
+        <div className="mt-1.5 flex items-center justify-between border-t border-line pt-2.5 pb-1">
+          <span className="text-sm text-muted">{t('advice.freed')}</span>
+          <span className="text-lg font-semibold">{money(payload.freed)}</span>
+        </div>
+      )}
+    </div>
+  )
 }

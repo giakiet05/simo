@@ -200,6 +200,32 @@ func (o outlook) cashFlow(month calendar.Month) money.Amount {
 	return sum - o.recent.over(month.Days())
 }
 
+// dayBalance is the projected wallet total at the end of one day.
+type dayBalance struct {
+	day     calendar.Date
+	balance money.Amount
+}
+
+// balances walks day by day from today through until, returning the projected balance of
+// each day so callers can find dips without recomputing.
+func (o outlook) balances(until calendar.Date) []dayBalance {
+	byDay := map[calendar.Date]money.Amount{}
+	for _, item := range o.upcoming(until) {
+		byDay[item.on] += item.delta
+	}
+	days := until.DaysSince(o.today) + 1
+	if days <= 0 {
+		return nil
+	}
+	series := make([]dayBalance, 0, days)
+	planned := o.balance
+	for day, passed := o.today, 0; !day.After(until); day, passed = day.AddDays(1), passed+1 {
+		planned += byDay[day]
+		series = append(series, dayBalance{day: day, balance: planned - o.recent.over(passed)})
+	}
+	return series
+}
+
 // forecastBalance walks day by day so that a dip before payday is not missed.
 func (o outlook) forecastBalance() BalanceForecast {
 	result := BalanceForecast{
@@ -207,9 +233,7 @@ func (o outlook) forecastBalance() BalanceForecast {
 		ObservedDays: o.recent.days, LowConfidence: o.recent.days < confidentDays,
 		LowestBalance: o.balance, LowestOn: o.today, NoIncomeRule: true,
 	}
-	byDay := map[calendar.Date]money.Amount{}
 	for _, item := range o.upcoming(o.until) {
-		byDay[item.on] += item.delta
 		if item.delta > 0 {
 			result.Income += item.delta
 		} else {
@@ -219,12 +243,10 @@ func (o outlook) forecastBalance() BalanceForecast {
 	for _, rule := range o.rules {
 		result.NoIncomeRule = result.NoIncomeRule && rule.Kind != category.Income
 	}
-	planned := o.balance
-	for day, passed := o.today, 0; !day.After(o.until); day, passed = day.AddDays(1), passed+1 {
-		planned += byDay[day]
-		result.Forecast = planned - o.recent.over(passed)
-		if result.Forecast < result.LowestBalance {
-			result.LowestBalance, result.LowestOn = result.Forecast, day
+	for _, point := range o.balances(o.until) {
+		result.Forecast = point.balance
+		if point.balance < result.LowestBalance {
+			result.LowestBalance, result.LowestOn = point.balance, point.day
 		}
 	}
 	return result
@@ -258,7 +280,7 @@ func (o outlook) fits() bool {
 func (o outlook) monthlySurplus() money.Amount {
 	var sum money.Amount
 	for _, rule := range o.rules {
-		amount := rule.Amount * money.Amount(len(rule.Between(rule.NextRunOn, o.today.AddDays(364))))
+		amount := ruleYearly(rule, o.today)
 		if rule.Kind == category.Expense {
 			amount = -amount
 		}
@@ -541,25 +563,34 @@ type GoalPlans struct {
 	LowConfidence  bool         `json:"low_confidence"`
 }
 
+// goalAverageDeposits returns each goal's net monthly deposit rate averaged over the last 90 days.
+func (s *Service) goalAverageDeposits(ctx context.Context, a actor.Actor, today calendar.Date) (map[uuid.UUID]money.Amount, error) {
+	type deposit struct {
+		GoalID uuid.UUID
+		Net    money.Amount
+	}
+	deposits, err := postgres.All[deposit](ctx, s.pool, `SELECT goal_id, sum(CASE direction WHEN 'deposit' THEN amount ELSE -amount END) AS net
+		FROM goal_entries WHERE user_id = $1 AND occurred_on > $2 GROUP BY goal_id`, a.UserID, today.AddDays(-paceDays))
+	if err != nil {
+		return nil, err
+	}
+	rates := make(map[uuid.UUID]money.Amount, len(deposits))
+	for _, item := range deposits {
+		rates[item.GoalID] = item.Net.MulDiv(1, 3).RoundUnits()
+	}
+	return rates, nil
+}
+
 // PlanGoals projects unfinished goals. id limits the result to one goal when not nil.
 func (s *Service) PlanGoals(ctx context.Context, a actor.Actor, id *uuid.UUID) (GoalPlans, error) {
 	goals, err := s.goals.List(ctx, a)
 	if err != nil {
 		return GoalPlans{}, err
 	}
-	type deposit struct {
-		GoalID uuid.UUID
-		Net    money.Amount
-	}
 	today := a.Today()
-	deposits, err := postgres.All[deposit](ctx, s.pool, `SELECT goal_id, sum(CASE direction WHEN 'deposit' THEN amount ELSE -amount END) AS net
-		FROM goal_entries WHERE user_id = $1 AND occurred_on > $2 GROUP BY goal_id`, a.UserID, today.AddDays(-paceDays))
+	rates, err := s.goalAverageDeposits(ctx, a, today)
 	if err != nil {
 		return GoalPlans{}, err
-	}
-	net := map[uuid.UUID]money.Amount{}
-	for _, item := range deposits {
-		net[item.GoalID] = item.Net
 	}
 	months, err := s.months(ctx, a, today.Month().Add(-3), today.Month().Add(-1))
 	if err != nil {
@@ -580,7 +611,7 @@ func (s *Service) PlanGoals(ctx context.Context, a actor.Actor, id *uuid.UUID) (
 		}
 		plan := GoalPlan{
 			ID: item.ID, Name: item.Name, Target: item.TargetAmount, Saved: item.Saved, Missing: item.Missing,
-			TargetDate: item.TargetDate, MonthlyNeeded: item.MonthlyNeeded, AverageDeposit: net[item.ID].MulDiv(1, 3).RoundUnits(),
+			TargetDate: item.TargetDate, MonthlyNeeded: item.MonthlyNeeded, AverageDeposit: rates[item.ID],
 		}
 		plan.project(today)
 		result.Items = append(result.Items, plan)

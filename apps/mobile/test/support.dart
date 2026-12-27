@@ -39,8 +39,10 @@ class FakeServer {
       'currency': 'VND',
       'timezone': 'Asia/Ho_Chi_Minh',
       'utc_offset_minutes': 420,
+      'muted_notices': <String>[],
       'onboarding': {'has_wallet': true, 'has_transaction': true},
     });
+    on('GET /notices', {'items': <Object>[], 'unread': 0});
     on('GET /wallets', {
       'items': [wallet],
       'total_assets': '500000',

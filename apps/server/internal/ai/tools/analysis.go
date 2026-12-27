@@ -2,12 +2,16 @@ package tools
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 
 	"github.com/google/uuid"
 
 	"simo/server/internal/actor"
 	"simo/server/internal/analytics"
+	"simo/server/internal/apperr"
 	"simo/server/internal/calendar"
+	"simo/server/internal/category"
 )
 
 // statsInput is the argument of stats_query.
@@ -45,6 +49,12 @@ type untilInput struct {
 type scenarioInput struct {
 	Changes []analytics.Assumption `json:"changes"`
 	Until   *calendar.Date         `json:"until"`
+	shown
+}
+
+// purchaseInput is the argument of purchase_check.
+type purchaseInput struct {
+	analytics.Purchase
 	shown
 }
 
@@ -100,7 +110,7 @@ func (s Services) analysisTools() []*Tool {
 				data, err := s.Stats.PlanGoals(ctx, a, input.ID)
 				return Result{Data: data, Card: input.card("goal_plan", data)}, err
 			}),
-		define("scenario_simulate", "Compare the forecast before and after assumptions: spending of this month, wallet money, and the cash flow of the month the change happens in. Use it to answer whether something is affordable. Nothing is saved.",
+		define("scenario_simulate", "Compare the forecast before and after assumptions: spending of this month, wallet money, and the cash flow of the month the change happens in. For buying one thing use purchase_check. Nothing is saved.",
 			fields{
 				"changes!":            "",
 				"changes.type!":       "enum(category_spending,purchase,add_recurring,remove_recurring,income)",
@@ -119,6 +129,29 @@ func (s Services) analysisTools() []*Tool {
 				data, err := s.Stats.Simulate(ctx, a, input.Changes, input.Until)
 				return Result{Data: data, Card: input.card("scenario", map[string]any{"changes": input.Changes, "result": data})}, err
 			}),
+		define("purchase_check", "Whether the user can afford one purchase, what it does to savings goals and the earliest comfortable day. Nothing is saved.",
+			fields{
+				"name!":         "A short name such as Laptop.",
+				"amount!":       moneyText,
+				"on":            "The day of the purchase. Omit for today.",
+				"keep":          "Money the user always wants left, from their words or memories. Omit when not stated.",
+				"goal_id":       "The savings goal that is for this very item.",
+				"income_amount": "Monthly pay from the user's words or memories.",
+				"income_day":    "Day of the month it arrives.",
+				"show!":         showText,
+			},
+			func(ctx context.Context, a actor.Actor, input purchaseInput) (Result, error) {
+				data, err := s.Stats.CheckPurchase(ctx, a, input.Purchase)
+				if err != nil {
+					return Result{}, err
+				}
+				var card *Card
+				if data.Day.Verdict != analytics.VerdictNeedIncome {
+					card = input.card("purchase", data)
+				}
+				return Result{Data: data, Card: card}, nil
+			}),
+		s.limitPlanTool(),
 		define("calculate", "Exact arithmetic with + - * / ( ) and %. Use it for every calculation the other tools do not cover, such as splitting a bill.",
 			fields{"expression!": "Numbers and operators only.", "show!": showText},
 			func(_ context.Context, _ actor.Actor, input struct {
@@ -130,6 +163,65 @@ func (s Services) analysisTools() []*Tool {
 				return Result{Data: data, Card: input.card("calculation", data)}, err
 			}),
 	}
+}
+
+// limitPlanTool builds the limit_plan tool that proposes monthly category limits and
+// applies the exact proposed values when the user confirms.
+func (s Services) limitPlanTool() *Tool {
+	tool := define("limit_plan", "Propose monthly category limits from past spending, optionally to free an amount each month. The user applies them with a button.",
+		fields{
+			"save":               "Amount to free each month. " + moneyText,
+			"category_ids":       "Only include these expense categories.",
+			"keep_category_ids":  "Expense categories not to cut.",
+			"fixed":              "Categories whose monthly limit the user named.",
+			"fixed.category_id!": "",
+			"fixed.limit!":       moneyText,
+		},
+		func(context.Context, actor.Actor, analytics.LimitRequest) (Result, error) {
+			return Result{}, malformed("limit_plan must be confirmed before running")
+		},
+	)
+	tool.Writes = true
+	tool.Confirm = true
+	tool.prepare = func(ctx context.Context, a actor.Actor, arguments json.RawMessage) (Prepared, error) {
+		if err := verify(arguments, tool.Schema); err != nil {
+			return Prepared{}, err
+		}
+		var req analytics.LimitRequest
+		if err := json.Unmarshal(arguments, &req); err != nil {
+			return Prepared{}, malformed(err.Error())
+		}
+		plan, err := s.Stats.PlanLimits(ctx, a, req)
+		if err != nil {
+			return Prepared{}, err
+		}
+		if len(plan.Items) == 0 {
+			err := apperr.Invalid("items", "EMPTY")
+			err.Message = "No expense categories can be lowered with these constraints."
+			return Prepared{}, err
+		}
+		limits := make([]category.CategoryLimit, len(plan.Items))
+		for i, item := range plan.Items {
+			limits[i] = category.CategoryLimit{CategoryID: item.CategoryID, Limit: item.Limit}
+		}
+		encoded, err := json.Marshal(limits)
+		if err != nil {
+			return Prepared{}, fmt.Errorf("encode limit plan: %w", err)
+		}
+		return Prepared{Arguments: encoded, Preview: plan, Card: "limit_plan", CancelPrior: true}, nil
+	}
+	tool.run = func(ctx context.Context, a actor.Actor, arguments json.RawMessage, _ bool) (Result, error) {
+		var limits []category.CategoryLimit
+		if err := json.Unmarshal(arguments, &limits); err != nil {
+			return Result{}, malformed("invalid stored limit plan: " + err.Error())
+		}
+		undoID, err := s.Categories.SetLimits(ctx, a, limits)
+		if err != nil {
+			return Result{}, err
+		}
+		return Result{Data: map[string]any{"count": len(limits)}, UndoID: undoID}, nil
+	}
+	return tool
 }
 
 func (s Services) compare(ctx context.Context, a actor.Actor, input compareInput) (Result, error) {

@@ -12,8 +12,10 @@ import '../../ui/line_icon.dart';
 import '../../ui/pickers.dart';
 import '../../ui/sheet.dart';
 import '../../ui/theme.dart';
+import '../notices/notices_page.dart';
 import '../overview/overview_page.dart';
 import 'export_page.dart';
+import 'memories_page.dart';
 
 const _languages = {'vi': 'Tiếng Việt', 'en': 'English'};
 const _currencies = ['VND', 'USD', 'EUR', 'JPY', 'KRW', 'GBP', 'AUD', 'SGD', 'THB', 'CNY'];
@@ -27,6 +29,7 @@ class SettingsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = ref.watch(l10nProvider);
     final profile = ref.profile;
+    final memories = ref.memories;
     final changes = ref.read(changesProvider);
     Future<void> change(String field, String title, String value, Map<String, String> options) async {
       final picked = await pickOption(
@@ -97,8 +100,24 @@ class SettingsPage extends ConsumerWidget {
                       for (final currency in {profile.currency, ..._currencies}) currency: currency,
                     }),
                   ),
+                  FieldRow(l.t('notices.title'), icon: LineIcon.bell, muted: false, onTap: () => openPage<void>(context, const NoticeSettingsPage())),
                 ],
               ),
+              if (memories case AsyncData(:final value)) ...[
+                const SizedBox(height: 14),
+                SectionTitle(l.t('settings.assistant')),
+                CardBox(
+                  children: [
+                    FieldRow(
+                      l.t('memory.title'),
+                      icon: LineIcon.bookmark,
+                      muted: false,
+                      value: '${value.items.length}',
+                      onTap: () => openPage<void>(context, const MemoriesPage()),
+                    ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 14),
               SectionTitle(l.t('settings.data')),
               CardBox(

@@ -92,6 +92,7 @@ type Result struct {
 | `ai_messages` | Tin nhắn, vai trò, thẻ kết quả, thời gian |
 | `ai_actions` | Thao tác AI đề xuất hoặc đã làm: công cụ, tham số, trạng thái, liên kết tới `change_sets` để hoàn tác |
 | `ai_deleted_usage` | Token đã dùng trong ngày của đoạn chat đã xóa |
+| `ai_memories` | Các điều người dùng bảo AI nhớ giữa các đoạn chat (tối đa 50 điều, mỗi điều tối đa 200 ký tự) |
 
 Cột và ràng buộc đầy đủ: [database](database/README.md).
 
@@ -102,8 +103,8 @@ Cột và ràng buộc đầy đủ: [database](database/README.md).
 - **Một đoạn chat duy nhất**, chia theo ngày, tìm lại được. Web và điện thoại thấy cùng một lịch sử.
 - **Bối cảnh gửi cho model** gồm 10 lượt hỏi đáp gần nhất, kèm tóm tắt kết quả công cụ của các lượt đó. Nhờ vậy câu nối tiếp như "còn tháng trước thì sao?" vẫn hiểu.
 - **Vạch "AI nhớ từ đây"** nằm trên lượt cũ nhất trong 10 lượt đó. Chưa quá 10 lượt thì không có vạch.
-- **Xóa đoạn chat** xóa hẳn mọi tin nhắn và thao tác đang chờ, sau khi hỏi xác nhận. Giao dịch đã ghi vẫn còn. Lượng token đã dùng trong ngày được giữ lại, để xóa chat không làm mới hạn mức.
-- **Dữ liệu nền** gửi kèm mỗi lượt: ngày giờ, danh sách ví, danh mục, người trong sổ nợ, mục tiêu. Số liệu chi tiết lấy qua công cụ, không nhồi sẵn vào prompt.
+- **Xóa đoạn chat** xóa hẳn mọi tin nhắn và thao tác đang chờ, sau khi hỏi xác nhận. Giao dịch đã ghi và bộ nhớ vẫn còn. Lượng token đã dùng trong ngày được giữ lại, để xóa chat không làm mới hạn mức.
+- **Dữ liệu nền** gửi kèm mỗi lượt: ngày giờ, danh sách ví, danh mục, người trong sổ nợ, mục tiêu và bộ nhớ của AI (xếp theo `created_at` để giữ prompt cache). Số liệu chi tiết lấy qua công cụ, không nhồi sẵn vào prompt.
 - **Giọng nói** được chuyển thành chữ trên máy rồi gửi như tin thường.
 
 ---
@@ -138,11 +139,11 @@ Mức độ:
 | Nhóm | Công cụ | Mức |
 |---|---|---|
 | Giao dịch | `transaction_create` (một hoặc nhiều khoản), `transaction_update` | Làm ngay |
-| | `transaction_delete` | Hỏi trước |
+| | `transaction_delete`, `receipt_create` (quét hóa đơn, sửa được trước khi lưu) | Hỏi trước |
 | Ví | `wallet_create`, `wallet_update`, `transfer_create`, `transfer_update` | Làm ngay |
 | | `wallet_adjust`, `wallet_adjustment_delete`, `wallet_delete`, `transfer_delete` | Hỏi trước |
 | Danh mục | `category_create`, `category_update` (gồm hạn mức) | Làm ngay |
-| | `category_delete` | Hỏi trước |
+| | `category_delete`, `limit_plan` (đề xuất nhiều hạn mức một lần, bấm Đặt hạn mức mới áp dụng) | Hỏi trước |
 | Sổ nợ | `debt_person_create`, `debt_person_update`, `debt_entry_create` (đưa hoặc nhận) | Làm ngay |
 | | `debt_person_delete`, `debt_entry_delete` | Hỏi trước |
 | Mục tiêu | `goal_create`, `goal_update`, `goal_entry_create` (nạp hoặc rút) | Làm ngay |
@@ -151,6 +152,7 @@ Mức độ:
 | | `recurring_delete` | Hỏi trước |
 | Ghi nhanh | `quick_save` | Làm ngay |
 | | `quick_delete` | Hỏi trước |
+| Bộ nhớ | `memory_save`, `memory_delete` | Làm ngay |
 | Khác | `undo`, `screen_open`, `export_create` (Excel, PDF, CSV) | Làm ngay |
 
 Quy tắc chung:
@@ -170,9 +172,9 @@ Không có công cụ xóa toàn bộ dữ liệu, đăng xuất hay đổi tài
 | Nhóm | `type` |
 |---|---|
 | Xem | `overview`, `transactions`, `wallet`, `wallets`, `categories`, `limits`, `goals`, `debts`, `debt_person`, `recurring`, `quick_entries` |
-| Phân tích | `comparison`, `month_forecast`, `balance_forecast`, `goal_plan`, `scenario`, `anomalies`, `repetitions`, `calculation` |
-| Đã làm | Tên công cụ, ví dụ `transaction_create` |
-| Chờ xác nhận | `confirm`, kèm `operation` và `preview` |
+| Phân tích | `comparison`, `month_forecast`, `balance_forecast`, `goal_plan`, `scenario`, `purchase`, `anomalies`, `repetitions`, `calculation` |
+| Đã làm | Tên công cụ, ví dụ `transaction_create`, `memory_saved`, `memory_deleted` |
+| Chờ xác nhận | `confirm` (kèm `operation` và `preview`), `receipt` (thẻ hóa đơn chia nhóm, sửa được trước khi lưu), `limit_plan` (bảng đề xuất hạn mức danh mục, đặt và hoàn tác chung một lần) |
 | Khác | `choices` (khớp nhiều mục, bấm để chọn, công cụ `choice_ask`), `screen` (mở màn hình), `export` (tải tệp) |
 
 ---
@@ -190,7 +192,9 @@ Các công cụ này chỉ đọc. Công thức nằm trong `analytics/`, viết
 | `spending_anomalies` | "Có khoản nào bất thường không?", "Có ghi trùng không?" |
 | `recurring_detect` | "Có khoản nào lặp lại mà chưa đặt định kỳ không?" |
 | `goal_plan` | "Mỗi tháng phải để dành bao nhiêu?", "Bao giờ mua được iPhone?" |
-| `scenario_simulate` | "Bớt 20% ăn uống thì sao?", "Mua cái laptop 25 triệu có ổn không?" |
+| `scenario_simulate` | "Bớt 20% ăn uống thì sao?" |
+| `purchase_check` | "Mua laptop 25 củ được không?", "Khi nào mua được?" |
+| `limit_plan` | "Muốn dư thêm 2 triệu mỗi tháng thì cắt chỗ nào?", "Đặt hạn mức bao nhiêu là hợp lý?" |
 | `calculate` | "Bữa ăn 860k chia 4 người, trừ 60k tiền giảm" |
 
 ### 6.1. `stats_query`
@@ -238,7 +242,7 @@ AI gọi đây là "đáng để ý", không kết luận là sai.
 
 ### 6.6. `recurring_detect`
 
-Cùng nội dung sau khi bỏ dấu và chữ hoa, xuất hiện từ 3 lần, số tiền lệch không quá 10%, cách nhau khoảng một tuần (6 đến 8 ngày) hoặc một tháng (28 đến 31 ngày). AI đề nghị tạo khoản định kỳ, người dùng đồng ý mới tạo.
+Dùng chung công thức của màn Khoản trả đều ([regular-payments.md](regular-payments.md)): gộp theo tên đã bỏ dấu, chữ hoa và phần tháng/ngày, xét 180 ngày gần nhất, từ 3 lần, nhịp tuần (6 đến 8 ngày) hoặc tháng (25 đến 35 ngày, cho phép quên một tháng cách 53 đến 66 ngày), số tiền lệch không quá 10% hoặc đổi giá một lần, và lần cuối chưa quá hạn (45 ngày với tháng, 14 ngày với tuần). Bỏ qua những khoản người dùng đã bấm Bỏ qua. Riêng công cụ của AI vẫn trả cả khoản thu lặp lại. AI đề nghị tạo khoản định kỳ, người dùng đồng ý mới tạo.
 
 ### 6.7. `goal_plan`
 
@@ -323,7 +327,7 @@ Giữ nguyên từ bản hiện tại: từ điển tiền ("k", "lít", "củ")
 ## 8. An Toàn Và Giới Hạn
 
 - **Khóa AI chỉ nằm ở server.** App không chứa khóa.
-- **Dữ liệu là dữ liệu, không phải lệnh.** Nội dung giao dịch và thông báo ngân hàng có thể chứa câu chữ lạ. Chúng được gửi cho model dưới dạng kết quả công cụ, và thao tác xóa vẫn cần người dùng xác nhận.
+- **Dữ liệu là dữ liệu, không phải lệnh.** Nội dung giao dịch, thông báo ngân hàng và chữ trong ảnh hóa đơn có thể chứa câu chữ lạ. Trong lượt có ảnh, mọi công cụ ghi ngoài `receipt_create` bị server từ chối. Ảnh không bao giờ được lưu vào database, ổ đĩa hay log và được xóa EXIF trước khi gửi sang model.
 - **Giới hạn mỗi lượt**: tối đa 8 vòng gọi công cụ và 60 giây. Chạm giới hạn thì nói rõ đã làm được gì, không báo "đã hoàn tất".
 - **Giới hạn mỗi người dùng**: số tin mỗi phút và lượng token mỗi ngày.
 - **Lỗi giữa chừng**: các thao tác đã xong vẫn được liệt kê kèm Hoàn tác.
