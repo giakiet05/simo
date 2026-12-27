@@ -20,6 +20,7 @@ type Config struct {
 	GoogleClientIDs []string
 	WebOrigins      []string
 	TrustedProxies  []string
+	ClientIPHeader  string
 	DevLogin        bool
 	RecurringEvery  time.Duration
 	AI              AI
@@ -52,6 +53,7 @@ func Load(getenv func(string) string) (Config, error) {
 		GoogleClientIDs: reader.list("GOOGLE_CLIENT_ID"),
 		WebOrigins:      reader.list("WEB_ORIGINS"),
 		TrustedProxies:  reader.list("TRUSTED_PROXIES"),
+		ClientIPHeader:  reader.text("CLIENT_IP_HEADER", ""),
 		DevLogin:        reader.flag("DEV_LOGIN", false),
 		RecurringEvery:  time.Duration(reader.number("RECURRING_INTERVAL_SECONDS", 300)) * time.Second,
 		AI: AI{

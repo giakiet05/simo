@@ -21,7 +21,10 @@ import (
 	"simo/server/internal/testdb"
 )
 
-const webOrigin = "http://localhost:5173"
+const (
+	webOrigin      = "http://localhost:5173"
+	clientIPHeader = "CF-Connecting-IP"
+)
 
 // harness is a running server with its database.
 type harness struct {
@@ -65,7 +68,7 @@ func startWith(t *testing.T, assistant config.AI, model llm.Client) harness {
 	pool := testdb.Open(t)
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	slog.SetDefault(logger)
-	cfg := config.Config{DevLogin: true, WebOrigins: []string{webOrigin}, GoogleClientIDs: []string{"test"}, AI: assistant}
+	cfg := config.Config{DevLogin: true, WebOrigins: []string{webOrigin}, GoogleClientIDs: []string{"test"}, ClientIPHeader: clientIPHeader, AI: assistant}
 	server, err := NewWithModel(cfg, pool, logger, model)
 	require.NoError(t, err)
 	return harness{t: t, app: server, pool: pool}
