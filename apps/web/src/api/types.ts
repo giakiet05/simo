@@ -209,6 +209,37 @@ export interface RecurringList {
   upcoming_income: Amount
 }
 
+/** A repeated payment detected from manual expenses that has no rule yet. */
+export interface RegularPayment {
+  key: string
+  name: string
+  kind: Kind
+  amount: Amount
+  previous_amount?: Amount
+  frequency: 'week' | 'month'
+  count: number
+  last_on: Day
+  next_on: Day
+  yearly: Amount
+  category_id: string | null
+  category_icon: string | null
+  category_color: string | null
+  wallet_id: string
+}
+
+/** An active recurring expense rule paired with its annual cost. */
+export interface TrackedRule {
+  rule: RecurringRule
+  yearly: Amount
+}
+
+/** Regular payments summary: total per year, newly found expenses and active rules. */
+export interface RegularPayments {
+  yearly: Amount
+  found: RegularPayment[]
+  tracked: TrackedRule[]
+}
+
 export type DebtDirection = 'gave' | 'received'
 
 export interface DebtPerson {

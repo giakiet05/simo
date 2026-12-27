@@ -264,6 +264,14 @@ CREATE TABLE goal_entries (
 CREATE INDEX goal_entries_goal_idx ON goal_entries (goal_id, occurred_on DESC);
 CREATE INDEX goal_entries_user_idx ON goal_entries (user_id);
 
+-- Regular payments the user does not want suggested as recurring rules.
+CREATE TABLE ignored_payments (
+    user_id    UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    key        TEXT NOT NULL CHECK (char_length(key) BETWEEN 1 AND 200),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, key)
+);
+
 -- ---------------------------------------------------------------------------
 -- Quick entries
 -- ---------------------------------------------------------------------------

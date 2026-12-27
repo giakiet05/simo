@@ -242,6 +242,37 @@ extension type RecurringList(Json json) {
   String get upcomingIncome => json['upcoming_income'] as String;
 }
 
+/// A repeated payment detected from manual expenses that has no rule yet.
+extension type RegularPayment(Json json) {
+  String get key => json['key'] as String;
+  String get name => json['name'] as String;
+  String get kind => json['kind'] as String;
+  String get amount => json['amount'] as String;
+  String? get previousAmount => json['previous_amount'] as String?;
+  String get frequency => json['frequency'] as String;
+  int get count => json['count'] as int;
+  String get lastOn => json['last_on'] as String;
+  String get nextOn => json['next_on'] as String;
+  String get yearly => json['yearly'] as String;
+  String? get categoryId => json['category_id'] as String?;
+  String? get categoryIcon => json['category_icon'] as String?;
+  String? get categoryColor => json['category_color'] as String?;
+  String get walletId => json['wallet_id'] as String;
+}
+
+/// An active recurring expense rule paired with its annual cost.
+extension type TrackedRule(Json json) {
+  RecurringRule get rule => RecurringRule(json['rule'] as Json);
+  String get yearly => json['yearly'] as String;
+}
+
+/// Regular payments summary: total per year, newly found expenses and active rules.
+extension type RegularPayments(Json json) {
+  String get yearly => json['yearly'] as String;
+  List<RegularPayment> get found => listOf(json['found'], RegularPayment.new);
+  List<TrackedRule> get tracked => listOf(json['tracked'], TrackedRule.new);
+}
+
 /// A person in the debt book. A positive balance is owed to the user.
 extension type DebtPerson(Json json) {
   String get id => json['id'] as String;

@@ -2,7 +2,7 @@
 
 - **Mã tài liệu**: SRS-SIMO-006
 - **Ngày**: 2026-12-27
-- **Trạng thái**: Đã duyệt ngày 2026-12-27. Chưa code
+- **Trạng thái**: Đã làm ngày 2026-12-27
 - **Plan triển khai**: [regular-payments-plan.md](regular-payments-plan.md)
 - **Bản vẽ**: mục "Soát khoản trả đều" trong [design/canvas/index.html](design/canvas/index.html)
 

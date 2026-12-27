@@ -3,7 +3,7 @@
 - **Trạng thái**: Đã làm, khớp với code
 - **Ngày**: 2026-12-25
 - **Hệ quản trị**: PostgreSQL 17 trở lên. Bản 17 chưa có `uuidv7()`, migration đầu tiên tự tạo
-- **Schema đầy đủ**: [schema.sql](schema.sql), gồm 18 bảng và 5 view, là kết quả sau migration `0003`. Migration nằm ở `apps/server/migrations/`.
+- **Schema đầy đủ**: [schema.sql](schema.sql), gồm 19 bảng và 5 view. Migration nằm ở `apps/server/migrations/`.
 
 ---
 
@@ -33,6 +33,7 @@ erDiagram
     users ||--o{ debt_people : "ghi"
     users ||--o{ goals : "đặt"
     users ||--o{ change_sets : "hoàn tác"
+    users ||--o{ ignored_payments : "bỏ qua gợi ý"
     users ||--o{ ai_messages : "chat"
     users ||--o| ai_deleted_usage : "token đã dùng"
 
@@ -149,6 +150,10 @@ erDiagram
         smallint month_day
         date next_run_on
         boolean is_active
+    }
+    ignored_payments {
+        uuid user_id PK, FK
+        text key PK "tên đã chuẩn hóa"
     }
     quick_entries {
         uuid id PK

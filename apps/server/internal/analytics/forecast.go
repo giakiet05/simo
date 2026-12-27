@@ -258,7 +258,7 @@ func (o outlook) fits() bool {
 func (o outlook) monthlySurplus() money.Amount {
 	var sum money.Amount
 	for _, rule := range o.rules {
-		amount := rule.Amount * money.Amount(len(rule.Between(rule.NextRunOn, o.today.AddDays(364))))
+		amount := ruleYearly(rule, o.today)
 		if rule.Kind == category.Expense {
 			amount = -amount
 		}

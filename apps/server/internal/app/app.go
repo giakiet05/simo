@@ -67,7 +67,7 @@ func NewWithModel(cfg config.Config, pool postgres.Pool, logger *slog.Logger, mo
 	rules := recurring.NewService(pool, changes, hub)
 	debts := debt.NewService(pool, changes)
 	goals := goal.NewService(pool, changes)
-	stats := analytics.NewService(pool, wallets, categories, transactions, rules, goals)
+	stats := analytics.NewService(pool, changes, wallets, categories, transactions, rules, goals)
 	exports := export.NewService(pool)
 	// Every other module works without this one. TestNothingDependsOnAI keeps it so.
 	assistant := ai.New(cfg.AI, pool, tools.Services{

@@ -313,7 +313,7 @@ func (s *Service) Wipe(ctx context.Context, a actor.Actor) error {
 		for _, table := range []string{
 			"ai_messages", "ai_deleted_usage", "change_sets", "transactions", "wallet_transfers", "wallet_adjustments",
 			"debt_entries", "debt_people", "goal_entries", "goals", "quick_entries", "recurring_rules",
-			"category_limits", "categories", "wallets",
+			"ignored_payments", "category_limits", "categories", "wallets",
 		} {
 			if _, err := tx.Exec(ctx, `DELETE FROM `+table+` WHERE user_id = $1`, a.UserID); err != nil {
 				return fmt.Errorf("wipe %s: %w", table, err)

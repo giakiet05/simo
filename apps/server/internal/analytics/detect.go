@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -13,14 +14,27 @@ import (
 	"simo/server/internal/category"
 	"simo/server/internal/fold"
 	"simo/server/internal/money"
+	"simo/server/internal/postgres"
 	"simo/server/internal/recurring"
 )
 
 const (
-	watchDays      = 30 // how far back to look for something odd
-	detectDays     = 180
-	minForMedian   = 10
-	minRepetitions = 3
+	watchDays          = 30 // how far back to look for something odd
+	detectDays         = 180
+	minForMedian       = 10
+	minRepetitions     = 3
+	minWeeklyGap       = 6
+	maxWeeklyGap       = 8
+	minMonthlyGap      = 25
+	maxMonthlyGap      = 35
+	minSkippedMonthGap = 53
+	maxSkippedMonthGap = 66
+	maxSkippedMonths   = 1
+	maxMonthlyStale    = 45
+	maxWeeklyStale     = 14
+	minBeforeChange    = 2
+	weeksPerYear       = 52
+	monthsPerYear      = 12
 )
 
 // Notable is an entry worth a second look. It is not proof of a mistake.
@@ -55,14 +69,20 @@ type Anomalies struct {
 
 // Repetition is a payment that looks recurring but has no rule.
 type Repetition struct {
-	Name       string        `json:"name"`
-	Kind       string        `json:"kind"`
-	Amount     money.Amount  `json:"amount"`
-	Frequency  string        `json:"frequency"`
-	Count      int           `json:"count"`
-	LastOn     calendar.Date `json:"last_on"`
-	CategoryID *uuid.UUID    `json:"category_id"`
-	WalletID   uuid.UUID     `json:"wallet_id"`
+	Key            string        `json:"key"`
+	Name           string        `json:"name"`
+	Kind           string        `json:"kind"`
+	Amount         money.Amount  `json:"amount"`
+	PreviousAmount *money.Amount `json:"previous_amount,omitempty"`
+	Frequency      string        `json:"frequency"`
+	Count          int           `json:"count"`
+	LastOn         calendar.Date `json:"last_on"`
+	NextOn         calendar.Date `json:"next_on"`
+	Yearly         money.Amount  `json:"yearly"`
+	CategoryID     *uuid.UUID    `json:"category_id"`
+	CategoryIcon   *string       `json:"category_icon"`
+	CategoryColor  *string       `json:"category_color"`
+	WalletID       uuid.UUID     `json:"wallet_id"`
 }
 
 // FindAnomalies checks the last 30 days against the previous months.
@@ -197,65 +217,246 @@ func (s *Service) DetectRecurring(ctx context.Context, a actor.Actor) ([]Repetit
 	if err != nil {
 		return nil, err
 	}
-	known := map[string]bool{}
-	for _, rule := range rules {
-		known[rule.Kind+fold.String(rule.Name)] = true
+	ignored, err := s.ignoredKeys(ctx, a)
+	if err != nil {
+		return nil, err
 	}
-	return detectRecurring(items, known), nil
+	return detectRecurring(items, knownPayments(rules, ignored), today), nil
 }
 
-// detectRecurring groups entries by note. known holds the kind and folded name of
-// existing rules.
-func detectRecurring(items []entry, known map[string]bool) []Repetition {
-	groups := map[string][]entry{}
-	for _, item := range items {
-		// A run whose rule was deleted still carries the prefix of the rule.
-		key := item.Kind + fold.String(recurring.PlainName(item.Note))
-		if item.Note != "" && item.RecurringRuleID == nil && !known[key] {
-			groups[key] = append(groups[key], item)
+// ignoredKeys loads the payment keys the user asked not to suggest again.
+func (s *Service) ignoredKeys(ctx context.Context, a actor.Actor) ([]string, error) {
+	return postgres.Column[string](ctx, s.pool, `SELECT key FROM ignored_payments WHERE user_id = $1`, a.UserID)
+}
+
+// knownPayments builds the exclusion set from existing rules (active or paused) and ignored expense keys.
+func knownPayments(rules []recurring.Rule, ignored []string) map[string]bool {
+	known := make(map[string]bool, len(rules)+len(ignored))
+	for _, rule := range rules {
+		if key := paymentKey(rule.Name); key != "" {
+			known[rule.Kind+key] = true
 		}
 	}
+	for _, key := range ignored {
+		known[category.Expense+key] = true
+	}
+	return known
+}
+
+// detectRecurring groups entries by normalized payment key. known holds the kind and
+// payment key of existing rules and ignored payments.
+func detectRecurring(items []entry, known map[string]bool, today calendar.Date) []Repetition {
+	type groupID struct {
+		kind string
+		key  string
+	}
+	groups := map[groupID][]entry{}
+	for _, item := range items {
+		if item.RecurringRuleID != nil {
+			continue
+		}
+		key := paymentKey(item.Note)
+		if key == "" || known[item.Kind+key] {
+			continue
+		}
+		id := groupID{kind: item.Kind, key: key}
+		groups[id] = append(groups[id], item)
+	}
 	result := []Repetition{}
-	for _, group := range groups {
-		if found, ok := repetition(group); ok {
+	for id, group := range groups {
+		if found, ok := repetition(id.key, group, today); ok {
 			result = append(result, found)
 		}
 	}
-	slices.SortFunc(result, func(x, y Repetition) int { return cmp.Or(cmp.Compare(y.Amount, x.Amount), cmp.Compare(x.Name, y.Name)) })
+	slices.SortFunc(result, func(x, y Repetition) int {
+		return cmp.Or(cmp.Compare(y.Yearly, x.Yearly), cmp.Compare(x.Name, y.Name))
+	})
 	return result
 }
 
-// repetition checks that amounts are within 10 percent of their median and that gaps
-// are all about a week or all about a month.
-func repetition(items []entry) (Repetition, bool) {
+// repetition checks that a group of entries repeats weekly or monthly (allowing one
+// skipped month), is still active relative to today, and has either a steady amount or
+// a single price change.
+func repetition(key string, items []entry, today calendar.Date) (Repetition, bool) {
 	if len(items) < minRepetitions {
+		return Repetition{}, false
+	}
+	last := items[len(items)-1]
+	// A deleted rule leaves past runs prefixed with "Định kỳ:". Do not re-suggest it
+	// unless the user later entered a manual transaction.
+	if recurring.FromRule(last.Note) {
 		return Repetition{}, false
 	}
 	amounts := make([]money.Amount, len(items))
 	for index, item := range items {
 		amounts[index] = item.Amount
 	}
-	slices.Sort(amounts)
-	usual := median(amounts)
-	if (amounts[0]-usual).Abs()*10 > usual || (amounts[len(amounts)-1]-usual).Abs()*10 > usual {
+	previous, ok := checkAmounts(amounts)
+	if !ok {
 		return Repetition{}, false
 	}
 	weekly, monthly := true, true
+	skippedMonths := 0
 	for index := 1; index < len(items); index++ {
 		gap := items[index].OccurredOn.DaysSince(items[index-1].OccurredOn)
-		weekly = weekly && gap >= 6 && gap <= 8
-		monthly = monthly && gap >= 28 && gap <= 31
+		weekly = weekly && gap >= minWeeklyGap && gap <= maxWeeklyGap
+		switch {
+		case gap >= minMonthlyGap && gap <= maxMonthlyGap:
+		case gap >= minSkippedMonthGap && gap <= maxSkippedMonthGap:
+			skippedMonths++
+			if skippedMonths > maxSkippedMonths {
+				monthly = false
+			}
+		default:
+			monthly = false
+		}
 	}
+	stale := today.DaysSince(last.OccurredOn)
+	weekly = weekly && stale <= maxWeeklyStale
+	monthly = monthly && stale <= maxMonthlyStale
 	if !weekly && !monthly {
 		return Repetition{}, false
 	}
 	frequency := recurring.Weekly
+	yearly := last.Amount * weeksPerYear
 	if monthly {
 		frequency = recurring.Monthly
+		yearly = last.Amount * monthsPerYear
 	}
-	last := items[len(items)-1]
+	schedule, err := recurring.NewSchedule(frequency, last.OccurredOn)
+	if err != nil {
+		return Repetition{}, false
+	}
+	nextOn := schedule.CatchUp(last.OccurredOn, today.AddDays(1))
+	_, name := splitPaymentNote(last.Note)
 	return Repetition{
-		Name: recurring.PlainName(last.Note), Kind: last.Kind, Amount: last.Amount, Frequency: frequency, Count: len(items),
-		LastOn: last.OccurredOn, CategoryID: last.CategoryID, WalletID: last.WalletID,
+		Key: key, Name: name, Kind: last.Kind, Amount: last.Amount, PreviousAmount: previous,
+		Frequency: frequency, Count: len(items), LastOn: last.OccurredOn, NextOn: nextOn, Yearly: yearly,
+		CategoryID: last.CategoryID, CategoryIcon: last.CategoryIcon, CategoryColor: last.CategoryColor,
+		WalletID: last.WalletID,
 	}, true
+}
+
+// steadyAmounts reports whether every amount is within 10 percent of the median and
+// returns that median.
+func steadyAmounts(amounts []money.Amount) (money.Amount, bool) {
+	sorted := slices.Clone(amounts)
+	slices.Sort(sorted)
+	med := median(sorted)
+	if med <= 0 {
+		return 0, false
+	}
+	if (sorted[0]-med).Abs()*10 > med || (sorted[len(sorted)-1]-med).Abs()*10 > med {
+		return 0, false
+	}
+	return med, true
+}
+
+// checkAmounts accepts either one steady price or a single price change where the
+// earlier price appeared at least twice and the new price is between half and double
+// the old one. previous is returned only when every earlier payment had the exact same
+// amount and the latest payment differs.
+func checkAmounts(amounts []money.Amount) (*money.Amount, bool) {
+	if _, steady := steadyAmounts(amounts); steady {
+		return nil, true
+	}
+	last := amounts[len(amounts)-1]
+	for k := minBeforeChange; k < len(amounts); k++ {
+		before, after := amounts[:k], amounts[k:]
+		beforeMed, okBefore := steadyAmounts(before)
+		afterMed, okAfter := steadyAmounts(after)
+		if !okBefore || !okAfter {
+			continue
+		}
+		if afterMed > beforeMed*2 || afterMed*2 < beforeMed {
+			continue
+		}
+		uniform := true
+		for _, value := range before[1:] {
+			if value != before[0] {
+				uniform = false
+				break
+			}
+		}
+		if uniform && last != before[0] {
+			prev := before[0]
+			return &prev, true
+		}
+		return nil, true
+	}
+	return nil, false
+}
+
+// splitPaymentNote strips month markers, numbers and dates from note, returning the
+// folded grouping key and the cleaned display name (preserving accents and case).
+// When every word would be stripped, the full plain note is kept instead.
+func splitPaymentNote(note string) (string, string) {
+	plain := recurring.PlainName(note)
+	orig := strings.Fields(plain)
+	if len(orig) == 0 {
+		return "", ""
+	}
+	folded := make([]string, len(orig))
+	for index, word := range orig {
+		folded[index] = fold.String(word)
+	}
+	var keptKey, keptName []string
+	for index, word := range folded {
+		if isDateOrNumber(word) || isShortMonth(word) {
+			continue
+		}
+		if word == "thang" && index+1 < len(folded) && isDateOrNumber(folded[index+1]) {
+			continue
+		}
+		keptKey = append(keptKey, word)
+		keptName = append(keptName, orig[index])
+	}
+	if len(keptKey) == 0 {
+		return strings.Join(folded, " "), strings.Join(orig, " ")
+	}
+	return strings.Join(keptKey, " "), strings.Join(keptName, " ")
+}
+
+// paymentKey returns the normalized grouping key for a payment note or rule name.
+func paymentKey(note string) string {
+	key, _ := splitPaymentNote(note)
+	return key
+}
+
+// isDateOrNumber reports whether word is a number or date such as "12", "12/2026" or "5-12".
+func isDateOrNumber(word string) bool {
+	if word == "" {
+		return false
+	}
+	hasDigit := false
+	for index := 0; index < len(word); index++ {
+		char := word[index]
+		switch {
+		case char >= '0' && char <= '9':
+			hasDigit = true
+		case char == '/' || char == '-':
+			if index == 0 || index == len(word)-1 {
+				return false
+			}
+		default:
+			return false
+		}
+	}
+	return hasDigit
+}
+
+// isShortMonth reports whether word is a Vietnamese month token like "t1" through "t12".
+func isShortMonth(word string) bool {
+	if len(word) < 2 || len(word) > 3 || word[0] != 't' {
+		return false
+	}
+	month := 0
+	for index := 1; index < len(word); index++ {
+		char := word[index]
+		if char < '0' || char > '9' {
+			return false
+		}
+		month = month*10 + int(char-'0')
+	}
+	return month >= 1 && month <= 12
 }

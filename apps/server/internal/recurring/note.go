@@ -19,3 +19,8 @@ func PlainName(note string) string {
 	}
 	return note
 }
+
+// FromRule reports whether note carries the prefix of a rule-generated transaction.
+func FromRule(note string) bool {
+	return strings.HasPrefix(note, notePrefix)
+}
