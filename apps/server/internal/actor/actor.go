@@ -38,6 +38,15 @@ func (a Actor) Today() calendar.Date {
 	return calendar.DateOf(a.Now.In(location))
 }
 
+// StartOf returns the moment a day begins on the user's clock.
+func (a Actor) StartOf(day calendar.Date) time.Time {
+	location := a.Location
+	if location == nil {
+		location = time.UTC
+	}
+	return time.Date(day.Year(), day.Time().Month(), day.Day(), 0, 0, 0, 0, location)
+}
+
 // AsAI returns the same user acting through the assistant.
 func (a Actor) AsAI() Actor {
 	a.Source = AI

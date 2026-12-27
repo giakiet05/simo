@@ -1,8 +1,9 @@
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { monthOf, type Month } from '../lib/dates.ts'
 import { useLocale } from '../lib/locale.ts'
 import { IconButton } from './controls.tsx'
+import { useDismiss } from './dismiss.ts'
 
 /** A button that opens a calendar of months. */
 export function MonthPicker({ value, onChange, className = 'bg-card hover:bg-soft' }: { value: Month; onChange: (month: Month) => void; className?: string }) {
@@ -10,19 +11,7 @@ export function MonthPicker({ value, onChange, className = 'bg-card hover:bg-sof
   const [open, setOpen] = useState(false)
   const [year, setYear] = useState(Number(value.slice(0, 4)))
   const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const dismiss = (event: Event) => {
-      const outside = event instanceof KeyboardEvent ? event.key === 'Escape' : !ref.current?.contains(event.target as Node)
-      if (outside) setOpen(false)
-    }
-    document.addEventListener('pointerdown', dismiss)
-    document.addEventListener('keydown', dismiss)
-    return () => {
-      document.removeEventListener('pointerdown', dismiss)
-      document.removeEventListener('keydown', dismiss)
-    }
-  }, [open])
+  useDismiss(ref, open, useCallback(() => setOpen(false), []))
   return (
     <div ref={ref} className="relative">
       <button

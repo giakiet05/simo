@@ -508,6 +508,40 @@ func TestAssistantLimits(t *testing.T) {
 	other.fails("VALIDATION_FAILED content OUT_OF_RANGE", "POST", "/ai/messages", object{"id": newID(), "content": " "})
 }
 
+func TestAssistantTellsWhatIsLeftToday(t *testing.T) {
+	cfg := testAI
+	cfg.DailyTokens = 25
+	h, model := startAI(t, cfg)
+	user := h.signIn("allowance")
+	left := func() any { return user.ok("GET", "/ai/messages", nil)["allowance"].(object)["left_percent"] }
+	assert.EqualValues(t, 100, left())
+	assert.NotContains(t, user.ok("GET", "/ai/messages?q=ch", nil), "allowance")
+
+	model.play(says("Chào."))
+	user.ask(newID(), "chào")
+	assert.EqualValues(t, 60, left())
+	model.play(says("Chào."))
+	user.ask(newID(), "chào")
+	// Deleting the chat gives nothing back.
+	user.ok("DELETE", "/ai/messages", nil)
+	assert.EqualValues(t, 20, left())
+	model.play(says("Chào."))
+	user.ask(newID(), "chào")
+	assert.EqualValues(t, 0, left())
+	user.fails("RATE_LIMITED", "POST", "/ai/messages", object{"id": newID(), "content": "nữa"})
+
+	// The allowance is full again at midnight on the user's clock.
+	resets, err := time.Parse(time.RFC3339, user.ok("GET", "/ai/messages", nil)["allowance"].(object)["resets_at"].(string))
+	require.NoError(t, err)
+	zone, err := time.LoadLocation("Asia/Ho_Chi_Minh")
+	require.NoError(t, err)
+	tomorrow := time.Now().In(zone).AddDate(0, 0, 1)
+	assert.Equal(t, tomorrow.Format(time.DateOnly)+" 00:00:00", resets.In(zone).Format(time.DateTime))
+	h.exec(`UPDATE ai_messages SET created_at = created_at - interval '1 day'`)
+	h.exec(`UPDATE ai_deleted_usage SET deleted_at = deleted_at - interval '1 day'`)
+	assert.EqualValues(t, 100, left())
+}
+
 func TestServerWorksWithoutAssistant(t *testing.T) {
 	h := start(t)
 	user := h.signIn("plain")
