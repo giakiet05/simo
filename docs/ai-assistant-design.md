@@ -242,7 +242,7 @@ AI gọi đây là "đáng để ý", không kết luận là sai.
 
 ### 6.6. `recurring_detect`
 
-Cùng nội dung sau khi bỏ dấu và chữ hoa, xuất hiện từ 3 lần, số tiền lệch không quá 10%, cách nhau khoảng một tuần (6 đến 8 ngày) hoặc một tháng (28 đến 31 ngày). AI đề nghị tạo khoản định kỳ, người dùng đồng ý mới tạo.
+Dùng chung công thức của màn Khoản trả đều ([regular-payments.md](regular-payments.md)): gộp theo tên đã bỏ dấu, chữ hoa và phần tháng/ngày, xét 180 ngày gần nhất, từ 3 lần, nhịp tuần (6 đến 8 ngày) hoặc tháng (25 đến 35 ngày, cho phép quên một tháng cách 53 đến 66 ngày), số tiền lệch không quá 10% hoặc đổi giá một lần, và lần cuối chưa quá hạn (45 ngày với tháng, 14 ngày với tuần). Bỏ qua những khoản người dùng đã bấm Bỏ qua. Riêng công cụ của AI vẫn trả cả khoản thu lặp lại. AI đề nghị tạo khoản định kỳ, người dùng đồng ý mới tạo.
 
 ### 6.7. `goal_plan`
 

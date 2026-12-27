@@ -2,8 +2,8 @@ import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-qu
 import type { Month } from '../lib/dates.ts'
 import { ApiError, api, query } from './client.ts'
 import type {
-  Category, CategoryTotal, DebtDetail, DebtList, Goal, GoalDetail, Kind, MemoryList, MonthFlow, Movement, Overview, Profile,
-  QuickEntry, RecurringList, TransactionList, WalletDetail, WalletList,
+  Category, CategoryTotal, DebtDetail, DebtList, Goal, GoalDetail, Kind, MemoryList, MonthFlow, Movement, NoticeList, Overview, Profile,
+  QuickEntry, RecurringList, RegularPayments, TransactionList, WalletDetail, WalletList,
 } from './types.ts'
 
 /** Loads one resource. The path is the cache key, so equal screens share data. */
@@ -41,6 +41,8 @@ export const useCategories = (month: Month) => useResource<{ items: Category[] }
 export const useGoals = () => useResource<{ items: Goal[] }>('/goals')
 export const useGoal = (id: string | null) => useResource<GoalDetail>(id && `/goals/${id}`)
 export const useRecurring = () => useResource<RecurringList>('/recurring-rules')
+export const useRegularPayments = () => useResource<RegularPayments>('/regular-payments')
+export const useNotices = () => useResource<NoticeList>('/notices')
 export const useDebts = () => useResource<DebtList>('/debt-people')
 export const useDebtPerson = (id: string | null) => useResource<DebtDetail>(id && `/debt-people/${id}`)
 export const useQuickEntries = () => useResource<{ items: QuickEntry[] }>('/quick-entries')

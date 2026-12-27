@@ -159,6 +159,12 @@ extension Resources on WidgetRef {
   /// Every recurring rule.
   AsyncValue<RecurringList> get recurring => _one('/recurring-rules', RecurringList.new);
 
+  /// Detected regular expenses and active recurring expenses with annual totals.
+  AsyncValue<RegularPayments> get regularPayments => _one('/regular-payments', RegularPayments.new);
+
+  /// Proactive notices for the signed-in user.
+  AsyncValue<NoticeList> get notices => _one('/notices', NoticeList.new);
+
   /// The debt book.
   AsyncValue<DebtList> get debts => _one('/debt-people', DebtList.new);
 

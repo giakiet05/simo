@@ -102,7 +102,9 @@ Mọi đường dẫn đều cần đăng nhập, trừ `POST /auth/google` và 
 | POST | `/auth/google` | Đăng nhập, lần đầu thì tạo tài khoản và danh mục mặc định | FR-ACC-01, FR-CAT-06 |
 | POST | `/auth/logout` | Hủy phiên hiện tại | FR-ACC-03 |
 | GET | `/me` | Hồ sơ, cài đặt, đã xong bước nào của lần đầu mở app | FR-ACC-02, FR-ACC-04 |
-| PATCH | `/me` | Đổi `language`, `theme`, `currency`, `timezone` | FR-SET-02, FR-SET-03, FR-SET-04 |
+| PATCH | `/me` | Đổi `language`, `theme`, `currency`, `timezone`, `muted_notices` | FR-SET-02, FR-SET-03, FR-SET-04, FR-NTC-09 |
+| GET | `/notices` | Danh sách thông báo chủ động (tối đa 100, mới nhất trước) kèm `unread` | FR-NTC-01, FR-NTC-02, FR-NTC-12 |
+| POST | `/notices/read` | Đánh dấu đã đọc tới một id. Body `{"through": "<uuid>"}` | FR-NTC-06, FR-NTC-11 |
 | POST | `/me/wipe` | Xóa toàn bộ dữ liệu, giữ tài khoản. Body `{"confirm": "DELETE"}` | FR-SET-07 |
 
 ```json
@@ -280,6 +282,8 @@ Hai lệnh `PUT` này luôn áp dụng từ **tháng hiện tại** theo múi gi
 | DELETE | `/recurring-rules/{id}` | Xóa, giữ giao dịch đã tạo | FR-REC-01 |
 | POST | `/recurring-rules/preview` | Tính lần chạy tới khi đang nhập, không lưu | FR-REC-02, FR-REC-06 |
 | POST | `/recurring-rules/{id}/run` | Chạy ngay. Body `{"transaction_id": "..."}` | FR-REC-05 |
+| GET | `/regular-payments` | Khoản chi trả đều mới tìm thấy và đang có định kỳ, kèm tổng mỗi năm | FR-REG-01, FR-REG-02, FR-REG-08 |
+| POST | `/regular-payments/ignore` | Bỏ qua một khoản gợi ý. Body `{"key": "..."}`, trả `meta.undo_id` | FR-REG-05 |
 
 ```json
 // POST /recurring-rules

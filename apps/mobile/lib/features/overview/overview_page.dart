@@ -19,6 +19,7 @@ import '../../ui/theme.dart';
 import '../assistant/assistant_page.dart';
 import '../categories/category_pages.dart';
 import '../manage/quick_entries_page.dart';
+import '../notices/notices_page.dart';
 import '../settings/settings_page.dart';
 import '../shell/tabs.dart';
 import '../transactions/transaction_form.dart';
@@ -62,6 +63,7 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
     final hidden = ref.watch(hideAmountsProvider);
     final month = _month ?? monthOf(l.today);
     final overview = ref.overview(month);
+    final hasUnread = (ref.notices.value?.unread ?? 0) > 0;
     final profile = ref.profile.value;
     final steps = profile?.onboarding;
     final starting = steps != null && !(steps.hasWallet && steps.hasTransaction);
@@ -72,13 +74,26 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
         child: Row(
           children: [
             const Logo(),
-            const SizedBox(width: 10),
-            MonthButton(value: month, onChanged: pick),
-            const Spacer(),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: MonthButton(value: month, onChanged: pick),
+                ),
+              ),
+            ),
             IconAction(
               hidden ? LineIcon.eyeOff : LineIcon.eye,
               label: l.t(hidden ? 'home.show' : 'home.hide'),
               onPressed: ref.read(hideAmountsProvider.notifier).toggle,
+            ),
+            _BellAction(
+              hasUnread: hasUnread,
+              label: l.t(hasUnread ? 'notices.unread' : 'notices.title'),
+              onPressed: () => openPage<void>(context, const NoticesPage()),
             ),
             Semantics(
               button: true,
@@ -103,6 +118,54 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
           builder: (data) => starting ? _FirstSteps(steps) : _Content(data, hidden: hidden, month: month),
         ),
       ],
+    );
+  }
+}
+
+/// Bell button in the overview bar with a yellow unread dot when notices are unread.
+class _BellAction extends StatelessWidget {
+  const _BellAction({required this.hasUnread, required this.label, required this.onPressed});
+
+  final bool hasUnread;
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: InkResponse(
+        radius: 24,
+        onTap: onPressed,
+        child: SizedBox(
+          width: 44,
+          height: 48,
+          child: Center(
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                const Line(LineIcon.bell, size: 23, color: Colors.white),
+                if (hasUnread)
+                  Positioned(
+                    top: -1,
+                    right: 0,
+                    child: Container(
+                      width: 9,
+                      height: 9,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFC94D),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Palette.brand, width: 1.5),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -36,6 +36,8 @@ type entry struct {
 	Amount          money.Amount
 	CategoryID      *uuid.UUID
 	CategoryName    string
+	CategoryIcon    *string
+	CategoryColor   *string
 	WalletID        uuid.UUID
 	WalletName      string
 	OccurredOn      calendar.Date
@@ -47,7 +49,8 @@ type entry struct {
 // entries loads everything that counts as income or expense in a period, oldest first.
 func (s *Service) entries(ctx context.Context, a actor.Actor, from, to calendar.Date) ([]entry, error) {
 	return postgres.All[entry](ctx, s.pool, `
-		SELECT t.id, t.kind, t.amount, t.category_id, COALESCE(c.name, $4) AS category_name, t.wallet_id, w.name AS wallet_name,
+		SELECT t.id, t.kind, t.amount, t.category_id, COALESCE(c.name, $4) AS category_name,
+		       c.icon AS category_icon, c.color AS category_color, t.wallet_id, w.name AS wallet_name,
 		       t.occurred_on, t.created_at, t.note, t.recurring_rule_id
 		FROM transactions t
 		JOIN wallets w ON w.id = t.wallet_id

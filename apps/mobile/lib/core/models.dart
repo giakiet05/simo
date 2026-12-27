@@ -18,6 +18,7 @@ extension type Profile(Json json) {
   String get timezone => json['timezone'] as String;
   String get language => json['language'] as String;
   String get currency => json['currency'] as String;
+  List<String> get mutedNotices => [for (final item in json['muted_notices'] as List? ?? const []) item as String];
   Onboarding get onboarding => Onboarding(json['onboarding'] as Json);
 
   /// Whether this server lets the user delete everything, which only development servers do.
@@ -242,6 +243,37 @@ extension type RecurringList(Json json) {
   String get upcomingIncome => json['upcoming_income'] as String;
 }
 
+/// A repeated payment detected from manual expenses that has no rule yet.
+extension type RegularPayment(Json json) {
+  String get key => json['key'] as String;
+  String get name => json['name'] as String;
+  String get kind => json['kind'] as String;
+  String get amount => json['amount'] as String;
+  String? get previousAmount => json['previous_amount'] as String?;
+  String get frequency => json['frequency'] as String;
+  int get count => json['count'] as int;
+  String get lastOn => json['last_on'] as String;
+  String get nextOn => json['next_on'] as String;
+  String get yearly => json['yearly'] as String;
+  String? get categoryId => json['category_id'] as String?;
+  String? get categoryIcon => json['category_icon'] as String?;
+  String? get categoryColor => json['category_color'] as String?;
+  String get walletId => json['wallet_id'] as String;
+}
+
+/// An active recurring expense rule paired with its annual cost.
+extension type TrackedRule(Json json) {
+  RecurringRule get rule => RecurringRule(json['rule'] as Json);
+  String get yearly => json['yearly'] as String;
+}
+
+/// Regular payments summary: total per year, newly found expenses and active rules.
+extension type RegularPayments(Json json) {
+  String get yearly => json['yearly'] as String;
+  List<RegularPayment> get found => listOf(json['found'], RegularPayment.new);
+  List<TrackedRule> get tracked => listOf(json['tracked'], TrackedRule.new);
+}
+
 /// A person in the debt book. A positive balance is owed to the user.
 extension type DebtPerson(Json json) {
   String get id => json['id'] as String;
@@ -306,4 +338,19 @@ extension type Memory(Json json) {
 extension type MemoryList(Json json) {
   List<Memory> get items => listOf(json['items'], Memory.new);
   int get limit => (json['limit'] as num).toInt();
+}
+
+/// One proactive notice from the server.
+extension type Notice(Json json) {
+  String get id => json['id'] as String;
+  String get kind => json['kind'] as String;
+  Json get data => json['data'] as Json? ?? const {};
+  String get createdAt => json['created_at'] as String;
+  bool get read => json['read'] as bool? ?? false;
+}
+
+/// List of proactive notices with the total unread count.
+extension type NoticeList(Json json) {
+  List<Notice> get items => listOf(json['items'], Notice.new);
+  int get unread => json['unread'] as int? ?? 0;
 }

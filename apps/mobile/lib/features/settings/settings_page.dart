@@ -12,6 +12,7 @@ import '../../ui/line_icon.dart';
 import '../../ui/pickers.dart';
 import '../../ui/sheet.dart';
 import '../../ui/theme.dart';
+import '../notices/notices_page.dart';
 import '../overview/overview_page.dart';
 import 'export_page.dart';
 import 'memories_page.dart';
@@ -99,6 +100,7 @@ class SettingsPage extends ConsumerWidget {
                       for (final currency in {profile.currency, ..._currencies}) currency: currency,
                     }),
                   ),
+                  FieldRow(l.t('notices.title'), icon: LineIcon.bell, muted: false, onTap: () => openPage<void>(context, const NoticeSettingsPage())),
                 ],
               ),
               if (memories case AsyncData(:final value)) ...[

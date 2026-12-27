@@ -231,6 +231,7 @@ Cột **Màn hình** ghi tên tệp trong `design/canvas/`, bỏ đuôi `.dc.htm
 | FR-REC-04 | Server tự tạo giao dịch khi tới ngày, kể cả khi không ai mở app. Nội dung luôn là "Định kỳ:" kèm tên khoản, ví dụ "Định kỳ: Tiền nhà"; "Chạy ngay" cũng vậy. | | Đổi |
 | FR-REC-05 | "Chạy ngay" để tạo giao dịch lập tức. | TaoDinhKy, WebDinhKyForm | Cũ |
 | FR-REC-06 | Hiện lần chạy tới và tổng sắp chi trong 30 ngày. | DinhKy, WebDinhKy | Đổi |
+| FR-REC-07 | Soát khoản chi trả đều, tổng mỗi năm, đổi giá, thêm định kỳ hoặc bỏ qua (chi tiết ở [regular-payments.md](regular-payments.md)). | TraDeuDinhKy, TraDeuDanhSach, WebTraDeu | Mới |
 
 ### 5.9. Sổ nợ
 

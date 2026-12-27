@@ -3,15 +3,15 @@
 | Tài liệu | Nội dung |
 |---|---|
 | [srs.md](srs.md) | Yêu cầu phần mềm: phạm vi, luật nghiệp vụ, chức năng, chất lượng |
-| [receipt-scan.md](receipt-scan.md) | Đặc tả quét hóa đơn bằng Trợ lý AI. Chưa làm |
+| [receipt-scan.md](receipt-scan.md) | Đặc tả quét hóa đơn bằng Trợ lý AI |
 | [receipt-scan-plan.md](receipt-scan-plan.md) | Plan triển khai quét hóa đơn |
-| [ai-memory.md](ai-memory.md) | Đặc tả bộ nhớ của AI. Chưa làm |
+| [ai-memory.md](ai-memory.md) | Đặc tả bộ nhớ của AI |
 | [ai-memory-plan.md](ai-memory-plan.md) | Plan triển khai bộ nhớ, kèm bộ câu hỏi chấm điểm AI |
-| [spending-advice.md](spending-advice.md) | Đặc tả tư vấn chi tiêu. Chưa làm |
+| [spending-advice.md](spending-advice.md) | Đặc tả tư vấn chi tiêu |
 | [spending-advice-plan.md](spending-advice-plan.md) | Plan triển khai tư vấn chi tiêu |
-| [regular-payments.md](regular-payments.md) | Đặc tả soát khoản trả đều. Chưa làm |
+| [regular-payments.md](regular-payments.md) | Đặc tả soát khoản trả đều |
 | [regular-payments-plan.md](regular-payments-plan.md) | Plan triển khai soát khoản trả đều |
-| [notices.md](notices.md) | Đặc tả thông báo chủ động. Chưa làm |
+| [notices.md](notices.md) | Đặc tả thông báo chủ động |
 | [notices-plan.md](notices-plan.md) | Plan triển khai thông báo chủ động |
 | [architecture.md](architecture.md) | Kiến trúc: ba app, công nghệ, luồng chính, bảo mật, triển khai |
 | [database](database/README.md) | ERD và cách lưu dữ liệu, kèm [schema.sql](database/schema.sql) |
