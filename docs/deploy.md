@@ -14,8 +14,8 @@ Tường lửa của Oracle chỉ cho [dải IP của Cloudflare](https://www.cl
 ## Phát hành
 
 ```bash
-git tag v2.0.1
-git push origin v2.0.1
+git tag v0.1.0
+git push origin v0.1.0
 ```
 
 Cần có trong repo `simo`:
