@@ -13,6 +13,7 @@ services:
       APP_ENV: ${APP_ENV:-production}
       DATABASE_URL: ${DATABASE_URL:?}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?}
+      ALLOWED_EMAILS: ${ALLOWED_EMAILS:-}
       WEB_ORIGINS: ${WEB_ORIGINS:?}
       # The proxies in front are always on a private network.
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}

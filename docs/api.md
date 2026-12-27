@@ -54,6 +54,7 @@ App hiện chữ theo `code`, không hiện `message`.
 | 400 | `MALFORMED_REQUEST` | JSON hoặc tham số sai dạng, có trường lạ |
 | 401 | `UNAUTHENTICATED` | Chưa đăng nhập hoặc hết phiên |
 | 403 | `ORIGIN_REJECTED` | Web gửi từ tên miền khác |
+| 403 | `NOT_INVITED` | Email không nằm trong danh sách được đăng nhập (`ALLOWED_EMAILS`) |
 | 404 | `NOT_FOUND` | Không có, hoặc thuộc về người khác |
 | 409 | `ID_CONFLICT` | `id` đã dùng cho nội dung khác |
 | 409 | `NAME_TAKEN` | Danh mục trùng tên |

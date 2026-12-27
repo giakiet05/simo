@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/changes.dart';
 import '../../core/config.dart';
 import '../../core/data.dart';
-import '../../core/models.dart';
 import '../../core/session.dart';
 import '../../ui/controls.dart';
 import '../../ui/glyph.dart';
@@ -58,7 +57,7 @@ class SettingsPage extends ConsumerWidget {
       title: l.t('nav.settings'),
       header: Row(
         children: [
-          _Photo(profile.value),
+          Avatar(profile.value, size: 58),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
@@ -133,24 +132,6 @@ class SettingsPage extends ConsumerWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _Photo extends StatelessWidget {
-  const _Photo(this.profile);
-
-  static const _size = 58.0;
-
-  final Profile? profile;
-
-  @override
-  Widget build(BuildContext context) {
-    final letter = Avatar(profile?.displayName ?? '', size: _size);
-    final url = profile?.avatarUrl;
-    if (url == null || url.isEmpty) return letter;
-    return ClipOval(
-      child: Image.network(url, width: _size, height: _size, fit: BoxFit.cover, errorBuilder: (_, _, _) => letter),
     );
   }
 }

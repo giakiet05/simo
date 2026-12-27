@@ -66,6 +66,7 @@ var statuses = map[apperr.Code]int{
 	apperr.Malformed:         http.StatusBadRequest,
 	apperr.Unauthenticated:   http.StatusUnauthorized,
 	apperr.OriginRejected:    http.StatusForbidden,
+	apperr.NotInvited:        http.StatusForbidden,
 	apperr.NotFound:          http.StatusNotFound,
 	apperr.IDConflict:        http.StatusConflict,
 	apperr.NameTaken:         http.StatusConflict,
