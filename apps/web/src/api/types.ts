@@ -265,6 +265,7 @@ export interface ChatMessage {
   role: 'user' | 'assistant'
   reply_to: string | null
   content: string
+  has_image?: boolean
   cards: ChatCard[]
   status: 'running' | 'done' | 'cancelled' | 'failed'
   created_at: string

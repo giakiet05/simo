@@ -16,6 +16,7 @@ import { Row } from '../../ui/layout.tsx'
 import { showToast } from '../../ui/toast.ts'
 import { describeTransaction } from '../transactions/TransactionRows.tsx'
 import type { Adjusted, Named, Payloads, TransactionsSaved, Transferred } from './payloads.ts'
+import { ReceiptCard } from './ReceiptCard.tsx'
 
 const shortList = 5
 
@@ -24,6 +25,8 @@ export interface CardActions {
   /** Sends a new question, for cards with choices. */
   onAsk: (question: string) => void
   busy: boolean
+  /** In-memory receipt photo data URL attached to this turn, if still available. */
+  photo?: string
 }
 
 type Parts = { body: ReactNode; saved?: TextKey; note?: string; link?: { label: string; to: string } }
@@ -31,6 +34,7 @@ type Parts = { body: ReactNode; saved?: TextKey; note?: string; link?: { label: 
 /** Draws one card of an answer: its content, its state and its buttons. */
 export function CardView({ card, ...actions }: { card: ChatCard } & CardActions) {
   const locale = useLocale()
+  if (card.type === 'receipt') return <ReceiptCard card={card} photo={actions.photo} />
   const parts = describe(card, locale, actions)
   if (!parts) return null
   if (card.type === 'choices' || card.type === 'screen' || card.type === 'export') return parts.body

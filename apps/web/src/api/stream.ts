@@ -36,8 +36,9 @@ async function* decode(body: ReadableStream<Uint8Array>): AsyncGenerator<string>
   }
 }
 
-/** Sends a question to the assistant and yields what happens until the answer is complete. */
-export async function* streamAnswer(id: string, content: string, signal: AbortSignal): AsyncGenerator<StreamEvent> {
-  const response = await send('POST', '/ai/messages', { id, content }, signal)
+/** Sends a question (and optional base64 JPEG photo) to the assistant and yields stream events. */
+export async function* streamAnswer(id: string, content: string, signal: AbortSignal, image?: string): AsyncGenerator<StreamEvent> {
+  const body = image ? { id, content, image } : { id, content }
+  const response = await send('POST', '/ai/messages', body, signal)
   if (response.body) yield* readEvents(decode(response.body))
 }

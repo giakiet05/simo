@@ -3,6 +3,7 @@ import type {
   TransactionList, Transfer, Wallet, WalletDetail, WalletList,
 } from '../../api/types.ts'
 import type { LimitState } from '../../lib/limit.ts'
+import type { ReceiptPayload } from './receipt.ts'
 
 export interface TransactionsSaved { operation: string; items: Transaction[]; count: number; total: string; set?: Record<string, string> }
 export interface Named { operation: string; name: string; icon?: string; color?: string; amount?: string; kind?: string; detail?: string }
@@ -62,4 +63,5 @@ export interface Payloads {
   export: { format: string; from: string | null; to: string | null }
   choices: { options: { label: string; detail?: string }[] }
   confirm: { operation: string; preview: TransactionsSaved | Named | Adjusted }
+  receipt: ReceiptPayload
 }
