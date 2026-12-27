@@ -326,11 +326,44 @@ func (s *Service) Delete(ctx context.Context, a actor.Actor, id uuid.UUID) (*uui
 	})
 }
 
+// CategoryLimit pairs an expense category id with the monthly limit to set.
+type CategoryLimit struct {
+	CategoryID uuid.UUID    `json:"category_id"`
+	Limit      money.Amount `json:"limit"`
+}
+
 // SetLimit sets or removes the monthly limit of an expense category from the current
 // month on. Past months keep the limit they had.
 func (s *Service) SetLimit(ctx context.Context, a actor.Actor, id uuid.UUID, amount *money.Amount) (Limit, *uuid.UUID, error) {
 	_, undoID, err := s.Update(ctx, a, id, Patch{Limit: opt.Field[money.Amount]{Set: true, Value: amount}})
 	return Limit{Amount: amount, EffectiveMonth: a.Today().Month()}, undoID, err
+}
+
+// SetLimits sets monthly limits for multiple expense categories in one atomic undoable batch.
+func (s *Service) SetLimits(ctx context.Context, a actor.Actor, items []CategoryLimit) (*uuid.UUID, error) {
+	if len(items) == 0 {
+		return nil, apperr.Invalid("items", "REQUIRED")
+	}
+	var check apperr.Checker
+	for _, item := range items {
+		amt := item.Limit
+		checkLimit(&check, &amt)
+	}
+	if err := check.Err(); err != nil {
+		return nil, err
+	}
+	return s.changes.Run(ctx, a, "category.set_limits", func(u *undo.Unit) error {
+		for _, item := range items {
+			if err := Require(ctx, u, a.UserID, item.CategoryID, Expense); err != nil {
+				return err
+			}
+			amt := item.Limit
+			if err := setLimit(ctx, u, item.CategoryID, &amt); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 func setLimit(ctx context.Context, u *undo.Unit, id uuid.UUID, amount *money.Amount) error {

@@ -35,8 +35,24 @@ type evalCase struct {
 	Wallets    []evalWallet    `json:"wallets"`
 	Memories   []string        `json:"memories"`
 	PriorTx    []evalPriorTx   `json:"prior_transactions"`
+	Goals      []evalGoal      `json:"goals"`
+	Recurring  []evalRecurring `json:"recurring"`
 	Turns      []evalTurn      `json:"turns"`
 	ExpectData *evalExpectData `json:"expect_data"`
+}
+
+type evalGoal struct {
+	Name           string `json:"name"`
+	TargetAmount   string `json:"target_amount"`
+	Saved          string `json:"saved"`
+	MonthlyDeposit string `json:"monthly_deposit"`
+}
+
+type evalRecurring struct {
+	Kind     string `json:"kind"`
+	Name     string `json:"name"`
+	Amount   string `json:"amount"`
+	MonthDay int    `json:"month_day"`
 }
 
 type evalWallet struct {
@@ -46,20 +62,24 @@ type evalWallet struct {
 }
 
 type evalPriorTx struct {
-	Kind     string `json:"kind"`
-	Amount   string `json:"amount"`
-	Note     string `json:"note"`
-	Category string `json:"category"`
-	Wallet   string `json:"wallet"`
-	DaysAgo  int    `json:"days_ago"`
+	Kind      string `json:"kind"`
+	Amount    string `json:"amount"`
+	Note      string `json:"note"`
+	Category  string `json:"category"`
+	Wallet    string `json:"wallet"`
+	DaysAgo   int    `json:"days_ago"`
+	MonthsAgo int    `json:"months_ago"`
 }
 
 type evalTurn struct {
-	User           string   `json:"user"`
-	RequireTools   []string `json:"require_tools"`
-	ForbidTools    []string `json:"forbid_tools"`
-	ExpectConfirm  bool     `json:"expect_confirm"`
-	ExpectMemoryID bool     `json:"expect_memory_id"`
+	User           string              `json:"user"`
+	RequireTools   []string            `json:"require_tools"`
+	ForbidTools    []string            `json:"forbid_tools"`
+	ForbidAnyTool  bool                `json:"forbid_any_tool"`
+	RequireArgs    map[string][]string `json:"require_args"`
+	ForbidArgs     map[string][]string `json:"forbid_args"`
+	ExpectConfirm  bool                `json:"expect_confirm"`
+	ExpectMemoryID bool                `json:"expect_memory_id"`
 }
 
 type evalExpectData struct {
@@ -197,10 +217,38 @@ func runEvalCase(t *testing.T, h harness, live *countingClient, accountName stri
 		if tx.Wallet != "" {
 			body["wallet_id"] = walletIDs[tx.Wallet]
 		}
-		if tx.DaysAgo > 0 {
+		if tx.MonthsAgo > 0 {
+			now := time.Now().UTC()
+			body["occurred_on"] = time.Date(now.Year(), now.Month()-time.Month(tx.MonthsAgo), 10, 0, 0, 0, 0, time.UTC).Format("2006-01-02")
+		} else if tx.DaysAgo > 0 {
 			body["occurred_on"] = time.Now().UTC().AddDate(0, 0, -tx.DaysAgo).Format("2006-01-02")
 		}
 		user.ok("POST", "/transactions", body)
+	}
+	for _, g := range tc.Goals {
+		created := user.ok("POST", "/goals", object{
+			"name": g.Name, "icon": "phone", "color": "#0B6F67", "target_amount": g.TargetAmount,
+		})
+		goalID := created["id"].(string)
+		if g.Saved != "" {
+			user.ok("POST", "/goals/"+goalID+"/entries", object{
+				"direction": "deposit", "amount": g.Saved,
+				"occurred_on": time.Now().UTC().AddDate(0, -4, 0).Format("2006-01-02"),
+			})
+		}
+		if g.MonthlyDeposit != "" {
+			for i := 1; i <= 3; i++ {
+				user.ok("POST", "/goals/"+goalID+"/entries", object{
+					"direction": "deposit", "amount": g.MonthlyDeposit,
+					"occurred_on": time.Now().UTC().AddDate(0, 0, -i*25).Format("2006-01-02"),
+				})
+			}
+		}
+	}
+	for _, r := range tc.Recurring {
+		user.ok("POST", "/recurring-rules", object{
+			"kind": r.Kind, "name": r.Name, "amount": r.Amount, "frequency": "month", "month_day": r.MonthDay,
+		})
 	}
 
 	pendingConfirms := 0
@@ -210,9 +258,14 @@ func runEvalCase(t *testing.T, h harness, live *countingClient, accountName stri
 		calls := live.resetTurn()
 
 		called := map[string]bool{}
+		argsByTool := map[string][]map[string]any{}
 		var memorySaveIDs []string
 		for _, call := range calls {
 			called[call.Name] = true
+			var parsed map[string]any
+			if json.Unmarshal(call.Arguments, &parsed) == nil {
+				argsByTool[call.Name] = append(argsByTool[call.Name], parsed)
+			}
 			if call.Name == "memory_save" {
 				var args struct {
 					ID string `json:"id"`
@@ -223,6 +276,9 @@ func runEvalCase(t *testing.T, h harness, live *countingClient, accountName stri
 				}
 			}
 		}
+		if turn.ForbidAnyTool && len(calls) > 0 {
+			return fmt.Sprintf("turn %d called tool %s when none should be called", turnIdx+1, calls[0].Name)
+		}
 		for _, reqTool := range turn.RequireTools {
 			if !called[reqTool] {
 				return fmt.Sprintf("turn %d did not call required tool %s", turnIdx+1, reqTool)
@@ -231,6 +287,34 @@ func runEvalCase(t *testing.T, h harness, live *countingClient, accountName stri
 		for _, badTool := range turn.ForbidTools {
 			if called[badTool] {
 				return fmt.Sprintf("turn %d called forbidden tool %s", turnIdx+1, badTool)
+			}
+		}
+		for toolName, reqKeys := range turn.RequireArgs {
+			matched := false
+			for _, argMap := range argsByTool[toolName] {
+				allFound := true
+				for _, k := range reqKeys {
+					if v, ok := argMap[k]; !ok || v == nil {
+						allFound = false
+						break
+					}
+				}
+				if allFound {
+					matched = true
+					break
+				}
+			}
+			if !matched {
+				return fmt.Sprintf("turn %d tool %s missing required args %v", turnIdx+1, toolName, reqKeys)
+			}
+		}
+		for toolName, badKeys := range turn.ForbidArgs {
+			for _, argMap := range argsByTool[toolName] {
+				for _, k := range badKeys {
+					if v, ok := argMap[k]; ok && v != nil {
+						return fmt.Sprintf("turn %d tool %s passed forbidden arg %s", turnIdx+1, toolName, k)
+					}
+				}
 			}
 		}
 		if turn.ExpectMemoryID {

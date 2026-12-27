@@ -277,6 +277,7 @@ Danh sách công cụ, công thức và API nằm ở [ai-assistant-design.md](a
 | FR-AI-14 | Vòng tròn trên thanh tiêu đề cho biết hạn mức còn lại hôm nay. Bấm vào xem phần trăm và giờ đặt lại. Hết hạn mức thì ô nhập nói rõ khi nào dùng lại được. | AIHanMuc, AIHanMucIt, AIHanMucHet | Mới |
 | FR-AI-15 | Quét ảnh hóa đơn trong ô chat, xem và sửa từng món theo danh mục trước khi lưu một lần. Chi tiết ở [receipt-scan.md](receipt-scan.md). | HoaDonThe, HoaDonDuyet, WebHoaDon | Mới |
 | FR-AI-16 | Bộ nhớ của AI: lưu, sửa, quên các điều người dùng dặn qua đoạn chat hoặc trong Cài đặt, áp dụng cho mọi lượt sau. Chi tiết ở [ai-memory.md](ai-memory.md). | NhoCaiDat, NhoDanhSach, NhoSua, NhoTrong, NhoLuu, NhoHoi, WebNho | Mới |
+| FR-AI-17 | Tư vấn chi tiêu: kiểm tra mua một món được hay chưa nên kèm ngày mua được và ảnh hưởng mục tiêu; đề xuất hạn mức danh mục để dư thêm và đặt một lần kèm Hoàn tác. Chi tiết ở [spending-advice.md](spending-advice.md). | TuVanMua, TuVanDuoc, TuVanLuong, TuVanCat, TuVanGiu, WebTuVan | Mới |
 
 ### 5.12. Trạng thái chung
 

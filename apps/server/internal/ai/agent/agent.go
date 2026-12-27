@@ -379,7 +379,7 @@ func (r *run) perform(ctx context.Context, call llm.ToolCall) (string, *uuid.UUI
 	var actionID *uuid.UUID
 	if tool.Writes {
 		r.finished[key] = content
-		id, err := r.service.store.AddAction(ctx, r.actor, r.reply.ID, tool.Name, call.Arguments, conversation.Done, result.UndoID, nil)
+		id, err := r.service.store.AddAction(ctx, r.actor, r.reply.ID, tool.Name, call.Arguments, conversation.Done, result.UndoID, nil, false)
 		if err != nil {
 			return "", nil, err
 		}
@@ -403,7 +403,7 @@ func (r *run) propose(ctx context.Context, tool *tools.Tool, call llm.ToolCall, 
 	if err != nil {
 		return "", nil, err
 	}
-	id, err := r.service.store.AddAction(ctx, r.actor, r.reply.ID, tool.Name, prepared.Arguments, conversation.Pending, nil, prepared.Replaces)
+	id, err := r.service.store.AddAction(ctx, r.actor, r.reply.ID, tool.Name, prepared.Arguments, conversation.Pending, nil, prepared.Replaces, prepared.CancelPrior)
 	if err != nil {
 		return "", nil, err
 	}

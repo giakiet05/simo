@@ -143,7 +143,7 @@ Mức độ:
 | Ví | `wallet_create`, `wallet_update`, `transfer_create`, `transfer_update` | Làm ngay |
 | | `wallet_adjust`, `wallet_adjustment_delete`, `wallet_delete`, `transfer_delete` | Hỏi trước |
 | Danh mục | `category_create`, `category_update` (gồm hạn mức) | Làm ngay |
-| | `category_delete` | Hỏi trước |
+| | `category_delete`, `limit_plan` (đề xuất nhiều hạn mức một lần, bấm Đặt hạn mức mới áp dụng) | Hỏi trước |
 | Sổ nợ | `debt_person_create`, `debt_person_update`, `debt_entry_create` (đưa hoặc nhận) | Làm ngay |
 | | `debt_person_delete`, `debt_entry_delete` | Hỏi trước |
 | Mục tiêu | `goal_create`, `goal_update`, `goal_entry_create` (nạp hoặc rút) | Làm ngay |
@@ -172,9 +172,9 @@ Không có công cụ xóa toàn bộ dữ liệu, đăng xuất hay đổi tài
 | Nhóm | `type` |
 |---|---|
 | Xem | `overview`, `transactions`, `wallet`, `wallets`, `categories`, `limits`, `goals`, `debts`, `debt_person`, `recurring`, `quick_entries` |
-| Phân tích | `comparison`, `month_forecast`, `balance_forecast`, `goal_plan`, `scenario`, `anomalies`, `repetitions`, `calculation` |
+| Phân tích | `comparison`, `month_forecast`, `balance_forecast`, `goal_plan`, `scenario`, `purchase`, `anomalies`, `repetitions`, `calculation` |
 | Đã làm | Tên công cụ, ví dụ `transaction_create`, `memory_saved`, `memory_deleted` |
-| Chờ xác nhận | `confirm` (kèm `operation` và `preview`), `receipt` (thẻ hóa đơn chia nhóm, sửa được trước khi lưu) |
+| Chờ xác nhận | `confirm` (kèm `operation` và `preview`), `receipt` (thẻ hóa đơn chia nhóm, sửa được trước khi lưu), `limit_plan` (bảng đề xuất hạn mức danh mục, đặt và hoàn tác chung một lần) |
 | Khác | `choices` (khớp nhiều mục, bấm để chọn, công cụ `choice_ask`), `screen` (mở màn hình), `export` (tải tệp) |
 
 ---
@@ -192,7 +192,9 @@ Các công cụ này chỉ đọc. Công thức nằm trong `analytics/`, viết
 | `spending_anomalies` | "Có khoản nào bất thường không?", "Có ghi trùng không?" |
 | `recurring_detect` | "Có khoản nào lặp lại mà chưa đặt định kỳ không?" |
 | `goal_plan` | "Mỗi tháng phải để dành bao nhiêu?", "Bao giờ mua được iPhone?" |
-| `scenario_simulate` | "Bớt 20% ăn uống thì sao?", "Mua cái laptop 25 triệu có ổn không?" |
+| `scenario_simulate` | "Bớt 20% ăn uống thì sao?" |
+| `purchase_check` | "Mua laptop 25 củ được không?", "Khi nào mua được?" |
+| `limit_plan` | "Muốn dư thêm 2 triệu mỗi tháng thì cắt chỗ nào?", "Đặt hạn mức bao nhiêu là hợp lý?" |
 | `calculate` | "Bữa ăn 860k chia 4 người, trừ 60k tiền giảm" |
 
 ### 6.1. `stats_query`

@@ -368,22 +368,31 @@ func tokensSince(ctx context.Context, q postgres.Querier, a actor.Actor, day cal
 
 // AddAction records a finished change, or a proposal when changeSet is nil and status
 // is Pending. When replaces is set, that prior pending action of the same tool is
-// cancelled in the same transaction.
-func (s *Store) AddAction(ctx context.Context, a actor.Actor, messageID uuid.UUID, tool string, arguments json.RawMessage, status string, changeSet, replaces *uuid.UUID) (uuid.UUID, error) {
-	if replaces == nil {
+// cancelled in the same transaction. When cancelPrior is true, all earlier pending
+// actions of the same tool for this user are cancelled in the same transaction.
+func (s *Store) AddAction(ctx context.Context, a actor.Actor, messageID uuid.UUID, tool string, arguments json.RawMessage, status string, changeSet, replaces *uuid.UUID, cancelPrior bool) (uuid.UUID, error) {
+	if replaces == nil && !cancelPrior {
 		return postgres.Scalar[uuid.UUID](ctx, s.pool, `INSERT INTO ai_actions (user_id, message_id, tool, arguments, status, change_set_id)
 			VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`, a.UserID, messageID, tool, []byte(arguments), status, changeSet)
 	}
 	var id uuid.UUID
 	err := postgres.InTx(ctx, s.pool, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, `UPDATE ai_actions SET status = 'cancelled', updated_at = now()
-			WHERE user_id = $1 AND id = $2 AND tool = $3 AND status = 'pending'`, a.UserID, *replaces, tool)
-		if err != nil {
-			return fmt.Errorf("cancel replaced action: %w", err)
+		if replaces != nil {
+			tag, err := tx.Exec(ctx, `UPDATE ai_actions SET status = 'cancelled', updated_at = now()
+				WHERE user_id = $1 AND id = $2 AND tool = $3 AND status = 'pending'`, a.UserID, *replaces, tool)
+			if err != nil {
+				return fmt.Errorf("cancel replaced action: %w", err)
+			}
+			if tag.RowsAffected() == 0 {
+				return apperr.New(apperr.ActionNotPending, "This action was already decided.")
+			}
+		} else if cancelPrior {
+			if _, err := tx.Exec(ctx, `UPDATE ai_actions SET status = 'cancelled', updated_at = now()
+				WHERE user_id = $1 AND tool = $2 AND status = 'pending'`, a.UserID, tool); err != nil {
+				return fmt.Errorf("cancel prior actions: %w", err)
+			}
 		}
-		if tag.RowsAffected() == 0 {
-			return apperr.New(apperr.ActionNotPending, "This action was already decided.")
-		}
+		var err error
 		id, err = postgres.Scalar[uuid.UUID](ctx, tx, `INSERT INTO ai_actions (user_id, message_id, tool, arguments, status, change_set_id)
 			VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`, a.UserID, messageID, tool, []byte(arguments), status, changeSet)
 		return err

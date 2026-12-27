@@ -59,6 +59,8 @@ type Prepared struct {
 	Card string
 	// Replaces is the pending action id cancelled when this proposal is recorded.
 	Replaces *uuid.UUID
+	// CancelPrior cancels any earlier pending proposals of the same tool for this user.
+	CancelPrior bool
 }
 
 // Run executes the tool. Arguments come from the model, so they are checked strictly;

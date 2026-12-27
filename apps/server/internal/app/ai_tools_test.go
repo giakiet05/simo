@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -21,6 +22,11 @@ func TestEveryToolWorks(t *testing.T) {
 	food := user.category("Ăn uống")
 	spent := user.spend("45000", "Cơm gà", object{"category_id": food})
 	spare := user.spend("1000", "Thừa", nil)
+	now := time.Now().UTC()
+	for i, amt := range []string{"1500000", "1800000", "2200000", "2500000"} {
+		day := time.Date(now.Year(), now.Month()-time.Month(4-i), 15, 0, 0, 0, 0, time.UTC).Format("2006-01-02")
+		user.spend(amt, "Ăn tháng", object{"category_id": food, "occurred_on": day})
+	}
 	person := user.ok("POST", "/debt-people", object{"name": "Nam"})["id"].(string)
 	debtEntry := user.ok("POST", "/debt-people/"+person+"/entries", object{"direction": "gave", "amount": "100000", "wallet_id": cash})["id"].(string)
 	goal := user.ok("POST", "/goals", object{"name": "Xe", "icon": "car", "color": "#0B6F67", "target_amount": "30000000", "target_date": "2030-01-01"})["id"].(string)
@@ -96,6 +102,8 @@ func TestEveryToolWorks(t *testing.T) {
 		{"recurring_detect", show, "repetitions"},
 		{"goal_plan", show, "goal_plan"},
 		{"scenario_simulate", object{"show": true, "changes": []object{{"type": "purchase", "amount": "5000000"}, {"type": "category_spending", "percent": -20}}}, "scenario"},
+		{"purchase_check", object{"show": true, "name": "Tai nghe", "amount": "1000000", "income_amount": "18000000", "income_day": 5}, "purchase"},
+		{"limit_plan", object{"save": "300000"}, "confirm"},
 		{"calculate", object{"show": true, "expression": "(860000-60000)/4"}, "calculation"},
 		{"screen_open", object{"screen": "wallets"}, "screen"},
 		{"screen_open", object{"screen": "memories"}, "screen"},
