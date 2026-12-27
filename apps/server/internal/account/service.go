@@ -311,7 +311,7 @@ func (s *Service) Wipe(ctx context.Context, a actor.Actor) error {
 		}
 		// Children first: only some references cascade.
 		for _, table := range []string{
-			"ai_messages", "ai_deleted_usage", "change_sets", "transactions", "wallet_transfers", "wallet_adjustments",
+			"ai_messages", "ai_deleted_usage", "ai_memories", "change_sets", "transactions", "wallet_transfers", "wallet_adjustments",
 			"debt_entries", "debt_people", "goal_entries", "goals", "quick_entries", "recurring_rules",
 			"category_limits", "categories", "wallets",
 		} {

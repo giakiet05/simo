@@ -168,6 +168,9 @@ extension Resources on WidgetRef {
   /// Every quick entry.
   AsyncValue<List<QuickEntry>> get quickEntries => _one('/quick-entries', (json) => listOf(json['items'], QuickEntry.new));
 
+  /// Lasting facts remembered by the assistant.
+  AsyncValue<MemoryList> get memories => _one('/ai/memories', MemoryList.new);
+
   /// Income and expenses of every month, oldest first.
   AsyncValue<List<MonthFlow>> get cashFlow => _one('/stats/cash-flow', (json) => listOf(json['months'], MonthFlow.new));
 

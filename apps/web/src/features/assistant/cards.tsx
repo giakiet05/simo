@@ -1,4 +1,4 @@
-import { ArrowRight, Check, ChevronRight, Download, Undo2, X } from 'lucide-react'
+import { ArrowRight, Bookmark, Check, ChevronRight, Download, Undo2, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { api, query } from '../../api/client.ts'
@@ -227,6 +227,7 @@ const screens: Record<string, [string, TextKey]> = {
   overview: ['/', 'nav.overview'], transactions: ['/transactions', 'nav.transactions'], stats: ['/stats', 'nav.stats'], wallets: ['/wallets', 'nav.wallets'],
   categories: ['/categories', 'nav.categories'], debts: ['/debts', 'nav.debts'], goals: ['/goals', 'nav.goals'], recurring: ['/recurring', 'nav.recurring'],
   quick_entries: ['/categories#quick', 'settings.quick'], settings: ['/settings', 'nav.settings'], export: ['/settings', 'settings.export'],
+  memories: ['/settings#memories', 'memory.title'],
 }
 const withDetail = ['wallets', 'categories', 'debts', 'goals']
 
@@ -369,6 +370,18 @@ function describe(card: ChatCard, locale: Locale, { onAsk, busy }: CardActions):
     }
   }
   if (is('recurring_saved', p)) return { body: <><Row icon={<Tile icon={p.category_icon} color={p.category_color} size={38} />} title={p.name} detail={describeSchedule(p, locale)} amount={flow(p.kind, p.amount)} amountClass={kindClass(p.kind)} />{p.is_active ? <Line label={t('recurring.next')} value={relative(p.next_run_on)} /> : <Line label={t('recurring.repeat')} value={t('recurring.off')} />}</>, saved: 'ai.saved' }
+  if (is('memory_saved', p) || is('memory_deleted', p)) {
+    return {
+      body: (
+        <Row
+          icon={<span aria-hidden="true" className="flex size-9.5 shrink-0 items-center justify-center rounded-[13px] bg-soft text-brand"><Bookmark size={20} /></span>}
+          title={p.content}
+          long
+        />
+      ),
+      saved: card.type === 'memory_deleted' ? 'memory.deleted' : 'memory.saved',
+    }
+  }
   if (card.type === 'undone') return { body: <p className="flex items-center gap-2 pb-1 font-medium"><Undo2 aria-hidden="true" size={18} className="text-brand" />{t('ai.undone')}</p> }
   if (is('stats', p)) {
     const { group_by: by, result } = p

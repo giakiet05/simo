@@ -270,3 +270,17 @@ export interface ChatMessage {
   status: 'running' | 'done' | 'cancelled' | 'failed'
   created_at: string
 }
+
+/** One lasting fact or preference the user asked the assistant to keep. */
+export interface Memory {
+  id: string
+  content: string
+  created_at: string
+  updated_at: string
+}
+
+/** Response of GET /ai/memories. */
+export interface MemoryList {
+  items: Memory[]
+  limit: number
+}

@@ -389,6 +389,10 @@ Danh sách công cụ và luật xác nhận: [ai-assistant-design.md](ai-assist
 | POST | `/ai/actions/{id}/confirm` | Đồng ý thao tác đang chờ (có thể kèm `arguments` đã sửa cho thẻ `receipt`) | FR-AI-04, FR-AI-15 |
 | POST | `/ai/actions/{id}/cancel` | Bỏ thao tác đang chờ | FR-AI-04, FR-AI-15 |
 | DELETE | `/ai/messages` | Xóa toàn bộ đoạn chat. Đang trả lời dở thì báo `AI_BUSY` | FR-AI-12 |
+| GET | `/ai/memories` | Danh sách điều AI nhớ (`{ "items": [...], "limit": 50 }`), mới sửa nhất trước | FR-AI-16 |
+| POST | `/ai/memories` | Thêm điều AI nhớ (`{ "id"?, "content" }`), có `undo_id` | FR-AI-16 |
+| PATCH | `/ai/memories/{id}` | Sửa một điều AI nhớ (`{ "content" }`), có `undo_id` | FR-AI-16 |
+| DELETE | `/ai/memories/{id}` | Xóa một điều AI nhớ, có `undo_id` | FR-AI-16 |
 
 ```json
 // POST /ai/messages. Giọng nói được chuyển thành chữ trên máy trước khi gửi.

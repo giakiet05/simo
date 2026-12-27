@@ -12,6 +12,7 @@ import { Button, Segmented } from '../../ui/controls.tsx'
 import { DateField, Select } from '../../ui/fields.tsx'
 import { Card, PageHeader, Section } from '../../ui/layout.tsx'
 import { showToast } from '../../ui/toast.ts'
+import { MemorySettings } from './MemorySettings.tsx'
 
 const currencies = ['VND', 'USD', 'EUR', 'JPY', 'KRW', 'GBP', 'AUD', 'SGD', 'THB', 'CNY']
 const white = 'h-11 rounded-2xl border-0 bg-white px-4 text-sm font-semibold'
@@ -65,6 +66,7 @@ export function SettingsPage({ profile }: { profile: Profile }) {
               </Setting>
             </Card>
           </Section>
+          <MemorySettings />
         </div>
         <div className="flex min-w-0 flex-col gap-6">
           <ExportSettings />

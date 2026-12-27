@@ -80,6 +80,8 @@ class CardBodies {
       'debt_saved' => _saved(_debtSaved(DebtEntry(p['entry'] as Json), DebtPerson(p['person'] as Json)), 'ai.saved'),
       'goal_saved' => _saved(_goalSaved(p), 'ai.saved'),
       'recurring_saved' => _saved(_rule(RecurringRule(p)), 'ai.saved'),
+      'memory_saved' => _saved(_memoryRow(Memory(p)), 'memory.saved'),
+      'memory_deleted' => _saved(_memoryRow(Memory(p)), 'memory.deleted'),
       'undone' => _plain(Text(l.t('ai.undone'), style: Styles.section.copyWith(color: Palette.brand))),
       'stats' => _plain(_stats(p)),
       'comparison' => _plain(_comparison(p)),
@@ -112,6 +114,23 @@ class CardBodies {
   ({String label, VoidCallback open}) _view(Widget page) => (label: l.t('common.view'), open: () => openPage<void>(_context, page));
 
   Widget _column(List<Widget> children) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
+
+  Widget _memoryRow(Memory memory) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    child: Row(
+      children: [
+        Container(
+          width: _tile,
+          height: _tile,
+          decoration: BoxDecoration(color: Palette.soft, borderRadius: BorderRadius.circular(13)),
+          alignment: Alignment.center,
+          child: const Line(LineIcon.bookmark, size: 20, color: Palette.brand),
+        ),
+        const SizedBox(width: 12),
+        Expanded(child: Text(memory.content, style: Styles.body)),
+      ],
+    ),
+  );
 
   Widget _big(String label, String value, {Widget? aside, Color? color, bool end = false}) {
     final figure = Column(

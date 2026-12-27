@@ -29,4 +29,5 @@ var tables = map[string]table{
 	"goals":           {resource: "goals", keys: byID, children: []child{{"goal_entries", "goal_id"}}},
 	"goal_entries":    {resource: "goals", keys: byID},
 	"quick_entries":   {resource: "quick_entries", keys: byID},
+	"ai_memories":     {resource: "memories", keys: byID},
 }

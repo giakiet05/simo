@@ -30,6 +30,7 @@ func TestEveryToolWorks(t *testing.T) {
 	quick := user.ok("POST", "/quick-entries", object{"name": "Cà phê", "amount": "25000"})["id"].(string)
 	transfer := user.ok("POST", "/transfers", object{"from_wallet_id": bank, "to_wallet_id": cash, "amount": "100000"})["id"].(string)
 	adjustment := user.ok("POST", "/wallet-adjustments", object{"wallet_id": cash, "actual_balance": "4000000"})["id"].(string)
+	mem := user.ok("POST", "/ai/memories", object{"content": "Lương về ngày 5"})["id"].(string)
 	_, undoID := user.changed("PATCH", "/transactions/"+spent, object{"note": "Cơm gà xối mỡ"})
 	look := object{"icon": "gift", "color": "#0B6F67"}
 	with := func(base object, more object) object {
@@ -97,8 +98,12 @@ func TestEveryToolWorks(t *testing.T) {
 		{"scenario_simulate", object{"show": true, "changes": []object{{"type": "purchase", "amount": "5000000"}, {"type": "category_spending", "percent": -20}}}, "scenario"},
 		{"calculate", object{"show": true, "expression": "(860000-60000)/4"}, "calculation"},
 		{"screen_open", object{"screen": "wallets"}, "screen"},
+		{"screen_open", object{"screen": "memories"}, "screen"},
 		{"export_create", object{"format": "xlsx"}, "export"},
 		{"choice_ask", object{"options": []object{{"label": "Tuấn Anh"}, {"label": "Tuấn IT", "detail": "Nợ 500k"}}}, "choices"},
+		{"memory_save", object{"content": "Quẹt thẻ là ví Ngân hàng"}, "memory_saved"},
+		{"memory_save", object{"id": mem, "content": "Lương về ngày 10"}, "memory_saved"},
+		{"memory_delete", object{"id": mem}, "memory_deleted"},
 		{"transfer_delete", object{"id": transfer}, "confirm"},
 		{"debt_entry_delete", object{"id": debtEntry}, "confirm"},
 		{"goal_entry_delete", object{"id": goalEntry}, "confirm"},

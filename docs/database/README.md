@@ -35,6 +35,7 @@ erDiagram
     users ||--o{ change_sets : "hoàn tác"
     users ||--o{ ai_messages : "chat"
     users ||--o| ai_deleted_usage : "token đã dùng"
+    users ||--o{ ai_memories : "bộ nhớ AI"
 
     categories ||--o{ category_limits : "hạn mức theo tháng"
     categories |o--o{ transactions : "phân loại"
@@ -263,10 +264,16 @@ erDiagram
         text status "pending, done, cancelled, failed, undone"
         uuid change_set_id FK
     }
+    ai_memories {
+        uuid id PK
+        uuid user_id FK
+        text content "tối đa 200 ký tự, tối đa 50 dòng mỗi tài khoản"
+    }
     users ||--o{ sessions : ""
     users ||--o{ change_sets : ""
     users ||--o| ai_deleted_usage : ""
     users ||--o{ ai_messages : ""
+    users ||--o{ ai_memories : ""
     ai_messages ||--o{ ai_actions : ""
     change_sets |o--o{ ai_actions : ""
 ```

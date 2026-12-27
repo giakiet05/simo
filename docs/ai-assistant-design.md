@@ -92,6 +92,7 @@ type Result struct {
 | `ai_messages` | Tin nhắn, vai trò, thẻ kết quả, thời gian |
 | `ai_actions` | Thao tác AI đề xuất hoặc đã làm: công cụ, tham số, trạng thái, liên kết tới `change_sets` để hoàn tác |
 | `ai_deleted_usage` | Token đã dùng trong ngày của đoạn chat đã xóa |
+| `ai_memories` | Các điều người dùng bảo AI nhớ giữa các đoạn chat (tối đa 50 điều, mỗi điều tối đa 200 ký tự) |
 
 Cột và ràng buộc đầy đủ: [database](database/README.md).
 
@@ -102,8 +103,8 @@ Cột và ràng buộc đầy đủ: [database](database/README.md).
 - **Một đoạn chat duy nhất**, chia theo ngày, tìm lại được. Web và điện thoại thấy cùng một lịch sử.
 - **Bối cảnh gửi cho model** gồm 10 lượt hỏi đáp gần nhất, kèm tóm tắt kết quả công cụ của các lượt đó. Nhờ vậy câu nối tiếp như "còn tháng trước thì sao?" vẫn hiểu.
 - **Vạch "AI nhớ từ đây"** nằm trên lượt cũ nhất trong 10 lượt đó. Chưa quá 10 lượt thì không có vạch.
-- **Xóa đoạn chat** xóa hẳn mọi tin nhắn và thao tác đang chờ, sau khi hỏi xác nhận. Giao dịch đã ghi vẫn còn. Lượng token đã dùng trong ngày được giữ lại, để xóa chat không làm mới hạn mức.
-- **Dữ liệu nền** gửi kèm mỗi lượt: ngày giờ, danh sách ví, danh mục, người trong sổ nợ, mục tiêu. Số liệu chi tiết lấy qua công cụ, không nhồi sẵn vào prompt.
+- **Xóa đoạn chat** xóa hẳn mọi tin nhắn và thao tác đang chờ, sau khi hỏi xác nhận. Giao dịch đã ghi và bộ nhớ vẫn còn. Lượng token đã dùng trong ngày được giữ lại, để xóa chat không làm mới hạn mức.
+- **Dữ liệu nền** gửi kèm mỗi lượt: ngày giờ, danh sách ví, danh mục, người trong sổ nợ, mục tiêu và bộ nhớ của AI (xếp theo `created_at` để giữ prompt cache). Số liệu chi tiết lấy qua công cụ, không nhồi sẵn vào prompt.
 - **Giọng nói** được chuyển thành chữ trên máy rồi gửi như tin thường.
 
 ---
@@ -151,6 +152,7 @@ Mức độ:
 | | `recurring_delete` | Hỏi trước |
 | Ghi nhanh | `quick_save` | Làm ngay |
 | | `quick_delete` | Hỏi trước |
+| Bộ nhớ | `memory_save`, `memory_delete` | Làm ngay |
 | Khác | `undo`, `screen_open`, `export_create` (Excel, PDF, CSV) | Làm ngay |
 
 Quy tắc chung:
@@ -171,7 +173,7 @@ Không có công cụ xóa toàn bộ dữ liệu, đăng xuất hay đổi tài
 |---|---|
 | Xem | `overview`, `transactions`, `wallet`, `wallets`, `categories`, `limits`, `goals`, `debts`, `debt_person`, `recurring`, `quick_entries` |
 | Phân tích | `comparison`, `month_forecast`, `balance_forecast`, `goal_plan`, `scenario`, `anomalies`, `repetitions`, `calculation` |
-| Đã làm | Tên công cụ, ví dụ `transaction_create` |
+| Đã làm | Tên công cụ, ví dụ `transaction_create`, `memory_saved`, `memory_deleted` |
 | Chờ xác nhận | `confirm` (kèm `operation` và `preview`), `receipt` (thẻ hóa đơn chia nhóm, sửa được trước khi lưu) |
 | Khác | `choices` (khớp nhiều mục, bấm để chọn, công cụ `choice_ask`), `screen` (mở màn hình), `export` (tải tệp) |
 

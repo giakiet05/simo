@@ -1,5 +1,5 @@
 import type {
-  Category, DebtDetail, DebtEntry, DebtList, DebtPerson, Goal, Kind, Overview, QuickEntry, RecurringList, RecurringRule, Transaction,
+  Category, DebtDetail, DebtEntry, DebtList, DebtPerson, Goal, Kind, Memory, Overview, QuickEntry, RecurringList, RecurringRule, Transaction,
   TransactionList, Transfer, Wallet, WalletDetail, WalletList,
 } from '../../api/types.ts'
 import type { LimitState } from '../../lib/limit.ts'
@@ -64,4 +64,6 @@ export interface Payloads {
   choices: { options: { label: string; detail?: string }[] }
   confirm: { operation: string; preview: TransactionsSaved | Named | Adjusted }
   receipt: ReceiptPayload
+  memory_saved: Memory
+  memory_deleted: Memory
 }

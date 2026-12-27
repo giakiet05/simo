@@ -293,3 +293,17 @@ extension type ChatMessage(Json json) {
   String get status => json['status'] as String;
   String get createdAt => json['created_at'] as String;
 }
+
+/// One lasting fact or preference the user asked the assistant to keep.
+extension type Memory(Json json) {
+  String get id => json['id'] as String;
+  String get content => json['content'] as String;
+  String get createdAt => json['created_at'] as String;
+  String get updatedAt => json['updated_at'] as String;
+}
+
+/// Every memory of the account with its limit.
+extension type MemoryList(Json json) {
+  List<Memory> get items => listOf(json['items'], Memory.new);
+  int get limit => (json['limit'] as num).toInt();
+}

@@ -12,9 +12,11 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
+	"simo/server/internal/actor"
 	"simo/server/internal/ai/agent"
 	"simo/server/internal/ai/conversation"
 	"simo/server/internal/ai/llm"
+	"simo/server/internal/ai/memory"
 	"simo/server/internal/ai/tools"
 	"simo/server/internal/apperr"
 	"simo/server/internal/config"
@@ -27,13 +29,22 @@ const heartbeatInterval = 15 * time.Second
 
 // Module is the assistant with its routes.
 type Module struct {
-	store *conversation.Store
-	agent *agent.Service // nil when the assistant is off
+	store    *conversation.Store
+	memories *memory.Service
+	agent    *agent.Service // nil when the assistant is off
+}
+
+// memoryList is the response of GET /ai/memories.
+type memoryList struct {
+	Items []memory.Memory `json:"items"`
+	Limit int             `json:"limit"`
 }
 
 // New builds the module. A nil model means the provider from the configuration.
 func New(cfg config.AI, pool postgres.Pool, services tools.Services, model llm.Client) *Module {
-	module := &Module{store: conversation.NewStore(pool)}
+	memories := memory.NewService(pool, services.Changes)
+	services.Memories = memories
+	module := &Module{store: conversation.NewStore(pool), memories: memories}
 	if !cfg.Enabled {
 		return module
 	}
@@ -57,6 +68,16 @@ func (m *Module) Register(streams, private gin.IRouter) {
 	private.POST("/ai/messages/:id/stop", m.stop)
 	private.POST("/ai/actions/:id/confirm", m.confirm)
 	private.POST("/ai/actions/:id/cancel", m.cancel)
+	private.GET("/ai/memories", httpserver.Read(func(ctx context.Context, a actor.Actor) (memoryList, error) {
+		items, err := m.memories.List(ctx, a)
+		if items == nil {
+			items = []memory.Memory{}
+		}
+		return memoryList{Items: items, Limit: memory.Limit}, err
+	}))
+	private.POST("/ai/memories", httpserver.Create(m.memories.Create))
+	private.PATCH("/ai/memories/:id", httpserver.Update(m.memories.Update))
+	private.DELETE("/ai/memories/:id", httpserver.Delete(m.memories.Delete))
 }
 
 func (m *Module) requireEnabled(c *gin.Context) {
