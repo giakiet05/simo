@@ -87,7 +87,7 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
               child: InkResponse(
                 radius: 26,
                 onTap: () => openPage<void>(context, const SettingsPage()),
-                child: Padding(padding: const EdgeInsets.all(5), child: Avatar(profile?.displayName ?? '')),
+                child: Padding(padding: const EdgeInsets.all(5), child: Avatar(profile)),
               ),
             ),
           ],
@@ -107,28 +107,42 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
   }
 }
 
-/// The first letter of the user's name in a white circle.
+/// The user's Google photo in a circle, or the first letter of their name without one.
 class Avatar extends StatelessWidget {
   /// Creates the circle.
-  const Avatar(this.name, {this.size = 34, super.key});
+  const Avatar(this.profile, {this.size = 34, super.key});
 
-  /// The user's name.
-  final String name;
+  /// The user, or null while loading.
+  final Profile? profile;
 
   /// Diameter.
   final double size;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    alignment: Alignment.center,
-    decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white),
-    child: Text(
+  Widget build(BuildContext context) {
+    final name = profile?.displayName ?? '';
+    final url = profile?.avatarUrl ?? '';
+    final letter = Text(
       name.isEmpty ? '' : name.characters.first.toUpperCase(),
       style: TextStyle(fontSize: size * 0.42, fontWeight: FontWeight.w600, color: Palette.brand),
-    ),
-  );
+    );
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      clipBehavior: Clip.antiAlias,
+      decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white),
+      child: url.isEmpty
+          ? letter
+          : Image.network(
+              url,
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => Center(child: letter),
+            ),
+    );
+  }
 }
 
 /// Everything the user owns now. Tapping opens the wallets.

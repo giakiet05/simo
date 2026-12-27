@@ -460,6 +460,7 @@
   "err.UNDO_STALE": "Không hoàn tác được nữa vì dữ liệu đã đổi",
   "err.WALLET_WOULD_BE_NEGATIVE": "Ví không đủ tiền",
   "err.ACTION_NOT_PENDING": "Việc này đã xử lý rồi",
+  "err.NOT_INVITED": "Tài khoản này chưa được mời dùng Simo",
   "err.RATE_LIMITED": "Nhanh quá, chờ một chút nhé",
   "err.AI_UNAVAILABLE": "Trợ lý AI đang tắt hoặc gặp lỗi",
   "err.AI_BUSY": "Trợ lý đang trả lời câu trước",

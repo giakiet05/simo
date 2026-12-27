@@ -19,6 +19,18 @@ func TestProductionRefusesUnsafeSettings(t *testing.T) {
 	assert.ErrorContains(t, err, "WEB_ORIGINS")
 }
 
+func TestAllowedEmails(t *testing.T) {
+	values := map[string]string{"DATABASE_URL": "postgres://x", "APP_ENV": "development"}
+	cfg, err := load(values)
+	require.NoError(t, err)
+	assert.Empty(t, cfg.AllowedEmails)
+
+	values["ALLOWED_EMAILS"] = " a@example.test, b@example.test ,"
+	cfg, err = load(values)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"a@example.test", "b@example.test"}, cfg.AllowedEmails)
+}
+
 func TestAIIsOffWithoutAKey(t *testing.T) {
 	cfg, err := load(map[string]string{"DATABASE_URL": "postgres://x", "APP_ENV": "development", "AI_MODEL": "m"})
 	require.NoError(t, err)

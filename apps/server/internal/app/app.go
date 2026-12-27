@@ -80,7 +80,7 @@ func NewWithModel(cfg config.Config, pool postgres.Pool, logger *slog.Logger, mo
 		logger.Warn("development sign-in is enabled")
 		verifier = account.DevVerifier{Next: verifier}
 	}
-	accounts := account.NewService(pool, verifier, categories, hub, !cfg.Production)
+	accounts := account.NewService(pool, verifier, categories, hub, cfg.AllowedEmails, !cfg.Production)
 	auth := account.NewHandler(accounts, cfg.WebOrigins, cfg.Production)
 
 	router := gin.New()

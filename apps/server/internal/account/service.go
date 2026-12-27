@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"regexp"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -98,13 +99,24 @@ type Service struct {
 	verifier  Verifier
 	seeder    Seeder
 	publisher events.Publisher
+	allowed   []string
 	canWipe   bool
 	now       func() time.Time
 }
 
-// NewService creates the account service. canWipe allows Wipe and must be false in production.
-func NewService(pool postgres.Pool, verifier Verifier, seeder Seeder, publisher events.Publisher, canWipe bool) *Service {
-	return &Service{pool: pool, verifier: verifier, seeder: seeder, publisher: publisher, canWipe: canWipe, now: time.Now}
+// NewService creates the account service. Only allowedEmails may sign in, or everybody when
+// the list is empty. canWipe allows Wipe and must be false in production.
+func NewService(pool postgres.Pool, verifier Verifier, seeder Seeder, publisher events.Publisher, allowedEmails []string, canWipe bool) *Service {
+	return &Service{
+		pool: pool, verifier: verifier, seeder: seeder, publisher: publisher,
+		allowed: allowedEmails, canWipe: canWipe, now: time.Now,
+	}
+}
+
+// invited reports whether the owner of an email may use the app.
+func (s *Service) invited(email string) bool {
+	return len(s.allowed) == 0 ||
+		slices.ContainsFunc(s.allowed, func(allowed string) bool { return strings.EqualFold(allowed, email) })
 }
 
 // SignIn verifies an identity token and opens a session, creating the account on first use.
@@ -118,6 +130,10 @@ func (s *Service) SignIn(ctx context.Context, idToken, platform string) (Session
 			return Session{}, apperr.New(apperr.Unauthenticated, "The sign-in was rejected.")
 		}
 		return Session{}, err
+	}
+	if !s.invited(identity.Email) {
+		slog.WarnContext(ctx, "sign-in refused, the email is not on the list", "platform", platform)
+		return Session{}, apperr.New(apperr.NotInvited, "This account may not use the app.")
 	}
 	secret := make([]byte, 32)
 	if _, err := rand.Read(secret); err != nil {
@@ -171,6 +187,7 @@ func (s *Service) Authenticate(ctx context.Context, token string) (actor.Actor, 
 	hash := sha256.Sum256([]byte(token))
 	type row struct {
 		UserID     uuid.UUID
+		Email      string
 		Timezone   string
 		Language   string
 		Currency   string
@@ -178,13 +195,17 @@ func (s *Service) Authenticate(ctx context.Context, token string) (actor.Actor, 
 	}
 	now := s.now()
 	found, err := postgres.One[row](ctx, s.pool,
-		`SELECT s.user_id, u.timezone, u.language, u.currency, s.last_used_at
+		`SELECT s.user_id, u.email, u.timezone, u.language, u.currency, s.last_used_at
 		 FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = $1 AND s.expires_at > $2`, hash[:], now)
 	if postgres.NotFound(err) {
 		return actor.Actor{}, rejected
 	}
 	if err != nil {
 		return actor.Actor{}, err
+	}
+	// Sessions opened before the list was set must stop working too.
+	if !s.invited(found.Email) {
+		return actor.Actor{}, rejected
 	}
 	if now.Sub(found.LastUsedAt) > sessionRefresh {
 		if _, err := s.pool.Exec(ctx, `UPDATE sessions SET last_used_at = $2, expires_at = $3 WHERE token_hash = $1`,

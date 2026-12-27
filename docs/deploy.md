@@ -7,7 +7,7 @@ Gắn tag `v*` trên `main` là phát hành: CI đổi tag image trong `giakiet0
 | `https://simo.giakiet.io.vn` | Web, API của web ở `/api` |
 | `https://simo-api.giakiet.io.vn` | App điện thoại |
 
-Cả hai mở công khai qua proxy của Cloudflare, ai có tài khoản Google cũng đăng ký được. Manifest nằm ở `apps/simo` của `k3s-infra`.
+Cả hai mở công khai qua proxy của Cloudflare. Biến `ALLOWED_EMAILS` của server giữ danh sách email được đăng nhập, cách nhau bằng dấu phẩy; để trống là ai có tài khoản Google cũng vào được. Người bị bỏ khỏi danh sách mất quyền ngay, kể cả đang đăng nhập. Manifest nằm ở `apps/simo` của `k3s-infra`.
 
 Tường lửa của Oracle chỉ cho [dải IP của Cloudflare](https://www.cloudflare.com/ips-v4) vào cổng 80 và 443. Đừng mở lại cho mọi IP: các trang nội bộ như ArgoCD sẽ lộ ra, và người lạ giả được địa chỉ trong `CF-Connecting-IP`, thứ server dùng để giới hạn số lần đăng nhập.
 

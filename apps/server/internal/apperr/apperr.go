@@ -15,6 +15,7 @@ const (
 	Malformed         Code = "MALFORMED_REQUEST"
 	Unauthenticated   Code = "UNAUTHENTICATED"
 	OriginRejected    Code = "ORIGIN_REJECTED"
+	NotInvited        Code = "NOT_INVITED"
 	NotFound          Code = "NOT_FOUND"
 	IDConflict        Code = "ID_CONFLICT"
 	NameTaken         Code = "NAME_TAKEN"
