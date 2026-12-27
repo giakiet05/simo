@@ -25,13 +25,19 @@ List<(String, String)> kindOptions(L10n l) => [('expense', l.t('common.expense')
 class AddTransactionPage extends ConsumerStatefulWidget {
   /// Creates the screen. [transfer] opens it on transfers. The other values are only
   /// preselected, the user can still change them.
-  const AddTransactionPage({this.transfer = false, this.from, this.kind = 'expense', this.categoryId, super.key});
+  const AddTransactionPage({this.transfer = false, this.from, this.to, this.initialAmount, this.kind = 'expense', this.categoryId, super.key});
 
   /// Whether transfers show first.
   final bool transfer;
 
   /// Id of the wallet, for a transfer the one the money leaves.
   final String? from;
+
+  /// Id of the destination wallet for a transfer.
+  final String? to;
+
+  /// Pre-filled decimal amount text.
+  final String? initialAmount;
 
   /// 'expense' or 'income', the kind of [categoryId].
   final String kind;
@@ -48,12 +54,15 @@ class _AddTransactionPageState extends FormState<AddTransactionPage> with Transf
   late AmountInput _amount;
   late String? _categoryId = widget.categoryId;
   late String? _walletId = widget.from;
-  String? _targetId;
+  late String? _targetId = widget.to;
   String? _day;
   late final TextEditingController _note = field();
 
   @override
-  void prepare() => _amount = AmountInput('', l.separators);
+  void prepare() {
+    final initial = widget.initialAmount;
+    _amount = initial != null && initial.isNotEmpty ? AmountInput.saved(initial, l.separators) : AmountInput('', l.separators);
+  }
 
   @override
   String get snapshot => '${_amount.text}|${_note.text}';
@@ -62,7 +71,14 @@ class _AddTransactionPageState extends FormState<AddTransactionPage> with Transf
 
   /// The chosen wallet and the one a transfer goes to.
   ({Wallet? from, Wallet? to}) _wallets(List<Wallet> all) {
-    final from = all.where((wallet) => wallet.id == _walletId).firstOrNull ?? defaultWallet(all);
+    Wallet? from;
+    if (_walletId != null) {
+      from = all.where((wallet) => wallet.id == _walletId).firstOrNull;
+    }
+    if (from == null) {
+      final fallback = defaultWallet(all);
+      from = (_targetId != null && fallback?.id == _targetId) ? all.where((wallet) => wallet.id != _targetId).firstOrNull ?? fallback : fallback;
+    }
     final others = all.where((wallet) => wallet.id != from?.id);
     return (from: from, to: others.where((wallet) => wallet.id == _targetId).firstOrNull ?? others.firstOrNull);
   }

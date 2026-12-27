@@ -2,13 +2,13 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api } from '../../api/client.ts'
 import { profileKey } from '../../api/queries.ts'
-import type { Profile } from '../../api/types.ts'
+import type { NoticeGroup, Profile } from '../../api/types.ts'
 import { useAction } from '../../lib/action.ts'
 import { periodRange, type Period } from '../../lib/dates.ts'
 import { downloadExport } from '../../lib/download.ts'
 import { useLocale } from '../../lib/locale.ts'
 import { ask } from '../../ui/confirm.ts'
-import { Button, Segmented } from '../../ui/controls.tsx'
+import { Button, Segmented, SwitchRow } from '../../ui/controls.tsx'
 import { DateField, Select } from '../../ui/fields.tsx'
 import { Card, PageHeader, Section } from '../../ui/layout.tsx'
 import { showToast } from '../../ui/toast.ts'
@@ -16,12 +16,24 @@ import { showToast } from '../../ui/toast.ts'
 const currencies = ['VND', 'USD', 'EUR', 'JPY', 'KRW', 'GBP', 'AUD', 'SGD', 'THB', 'CNY']
 const white = 'h-11 rounded-2xl border-0 bg-white px-4 text-sm font-semibold'
 
+const noticeGroups: { key: NoticeGroup; label: 'notices.kindLimit' | 'notices.kindShort' | 'notices.kindRegular' | 'notices.kindWeek' }[] = [
+  { key: 'limit', label: 'notices.kindLimit' },
+  { key: 'short', label: 'notices.kindShort' },
+  { key: 'regular', label: 'notices.kindRegular' },
+  { key: 'week', label: 'notices.kindWeek' },
+]
+
 /** Preferences, export and account. */
 export function SettingsPage({ profile }: { profile: Profile }) {
   const { t } = useLocale()
   const client = useQueryClient()
   const { run } = useAction()
   const change = (body: Partial<Profile>) => run(() => api.patch('/me', body))
+  const muted = profile.muted_notices ?? []
+  const toggleNotice = (group: NoticeGroup, enabled: boolean) => {
+    const next = enabled ? muted.filter((item) => item !== group) : [...muted, group]
+    void change({ muted_notices: next })
+  }
   const signOut = async () => {
     if (!(await run(() => api.post('/auth/logout')))) return
     client.clear()
@@ -65,6 +77,20 @@ export function SettingsPage({ profile }: { profile: Profile }) {
               </Setting>
             </Card>
           </Section>
+          <div id="notices">
+            <Section title={t('notices.title')}>
+              <Card className="divide-y divide-line px-5 py-1">
+                {noticeGroups.map(({ key, label }) => (
+                  <SwitchRow
+                    key={key}
+                    label={t(label)}
+                    checked={!muted.includes(key)}
+                    onChange={(enabled) => toggleNotice(key, enabled)}
+                  />
+                ))}
+              </Card>
+            </Section>
+          </div>
         </div>
         <div className="flex min-w-0 flex-col gap-6">
           <ExportSettings />

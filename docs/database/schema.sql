@@ -28,10 +28,12 @@ CREATE TABLE users (
     avatar_url   TEXT,
     timezone     TEXT NOT NULL DEFAULT 'Asia/Ho_Chi_Minh',
     language     TEXT NOT NULL DEFAULT 'vi'     CHECK (language IN ('vi', 'en')),
-    theme        TEXT NOT NULL DEFAULT 'system' CHECK (theme IN ('light', 'dark', 'system')),
-    currency     CHAR(3) NOT NULL DEFAULT 'VND',
-    created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+    theme              TEXT NOT NULL DEFAULT 'system' CHECK (theme IN ('light', 'dark', 'system')),
+    currency           CHAR(3) NOT NULL DEFAULT 'VND',
+    muted_notices      TEXT[] NOT NULL DEFAULT '{}' CHECK (muted_notices <@ ARRAY['limit', 'short', 'regular', 'week']),
+    notices_checked_on DATE,
+    created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at         TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 CREATE TABLE sessions (
@@ -268,6 +270,25 @@ CREATE INDEX goal_entries_user_idx ON goal_entries (user_id);
 CREATE TABLE ignored_payments (
     user_id    UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     key        TEXT NOT NULL CHECK (char_length(key) BETWEEN 1 AND 200),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, key)
+);
+
+-- Things the server noticed. Clients write the sentence from kind and data.
+CREATE TABLE notices (
+    id         UUID PRIMARY KEY DEFAULT uuidv7(),
+    user_id    UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    kind       TEXT NOT NULL CHECK (kind IN ('limit_soon', 'limit_over', 'short', 'price', 'regular', 'week')),
+    data       JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    read_at    TIMESTAMPTZ
+);
+CREATE INDEX notices_user_idx ON notices (user_id, id DESC);
+
+-- What was already told. Kept longer than the notice, so nothing is repeated.
+CREATE TABLE notice_keys (
+    user_id    UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    key        TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (user_id, key)
 );

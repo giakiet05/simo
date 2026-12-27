@@ -18,6 +18,7 @@ extension type Profile(Json json) {
   String get timezone => json['timezone'] as String;
   String get language => json['language'] as String;
   String get currency => json['currency'] as String;
+  List<String> get mutedNotices => [for (final item in json['muted_notices'] as List? ?? const []) item as String];
   Onboarding get onboarding => Onboarding(json['onboarding'] as Json);
 
   /// Whether this server lets the user delete everything, which only development servers do.
@@ -322,4 +323,19 @@ extension type ChatMessage(Json json) {
   List<ChatCard> get cards => listOf(json['cards'], ChatCard.new);
   String get status => json['status'] as String;
   String get createdAt => json['created_at'] as String;
+}
+
+/// One proactive notice from the server.
+extension type Notice(Json json) {
+  String get id => json['id'] as String;
+  String get kind => json['kind'] as String;
+  Json get data => json['data'] as Json? ?? const {};
+  String get createdAt => json['created_at'] as String;
+  bool get read => json['read'] as bool? ?? false;
+}
+
+/// List of proactive notices with the total unread count.
+extension type NoticeList(Json json) {
+  List<Notice> get items => listOf(json['items'], Notice.new);
+  int get unread => json['unread'] as int? ?? 0;
 }

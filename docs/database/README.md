@@ -34,6 +34,8 @@ erDiagram
     users ||--o{ goals : "đặt"
     users ||--o{ change_sets : "hoàn tác"
     users ||--o{ ignored_payments : "bỏ qua gợi ý"
+    users ||--o{ notices : "thông báo"
+    users ||--o{ notice_keys : "đã báo"
     users ||--o{ ai_messages : "chat"
     users ||--o| ai_deleted_usage : "token đã dùng"
 
@@ -154,6 +156,19 @@ erDiagram
     ignored_payments {
         uuid user_id PK, FK
         text key PK "tên đã chuẩn hóa"
+    }
+    notices {
+        uuid id PK
+        uuid user_id FK
+        text kind "limit_soon, limit_over, short, price, regular, week"
+        jsonb data
+        timestamptz created_at
+        timestamptz read_at
+    }
+    notice_keys {
+        uuid user_id PK, FK
+        text key PK
+        timestamptz created_at
     }
     quick_entries {
         uuid id PK

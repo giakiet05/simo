@@ -30,7 +30,10 @@ const (
 	sessionRefresh = 12 * time.Hour
 )
 
-var currencyPattern = regexp.MustCompile(`^[A-Z]{3}$`)
+var (
+	currencyPattern   = regexp.MustCompile(`^[A-Z]{3}$`)
+	validNoticeGroups = []string{"limit", "short", "regular", "week"}
+)
 
 // Seeder gives a new account its starting data.
 type Seeder interface {
@@ -39,17 +42,18 @@ type Seeder interface {
 
 // User is the profile and settings of an account.
 type User struct {
-	ID          uuid.UUID `json:"id"`
-	Email       string    `json:"email"`
-	DisplayName string    `json:"display_name"`
-	AvatarURL   *string   `json:"avatar_url"`
-	Timezone    string    `json:"timezone"`
-	Language    string    `json:"language"`
-	Theme       string    `json:"theme"`
-	Currency    string    `json:"currency"`
+	ID           uuid.UUID `json:"id"`
+	Email        string    `json:"email"`
+	DisplayName  string    `json:"display_name"`
+	AvatarURL    *string   `json:"avatar_url"`
+	Timezone     string    `json:"timezone"`
+	Language     string    `json:"language"`
+	Theme        string    `json:"theme"`
+	Currency     string    `json:"currency"`
+	MutedNotices []string  `json:"muted_notices"`
 }
 
-const userColumns = `id, email, display_name, avatar_url, timezone, language, theme, currency`
+const userColumns = `id, email, display_name, avatar_url, timezone, language, theme, currency, muted_notices`
 
 // Onboarding says which first steps are done.
 type Onboarding struct {
@@ -87,10 +91,11 @@ type Session struct {
 
 // Settings is a partial update of the user's preferences.
 type Settings struct {
-	Language opt.Field[string] `json:"language"`
-	Theme    opt.Field[string] `json:"theme"`
-	Currency opt.Field[string] `json:"currency"`
-	Timezone opt.Field[string] `json:"timezone"`
+	Language     opt.Field[string]   `json:"language"`
+	Theme        opt.Field[string]   `json:"theme"`
+	Currency     opt.Field[string]   `json:"currency"`
+	Timezone     opt.Field[string]   `json:"timezone"`
+	MutedNotices opt.Field[[]string] `json:"muted_notices"`
 }
 
 // Service implements account use cases.
@@ -213,15 +218,7 @@ func (s *Service) Authenticate(ctx context.Context, token string) (actor.Actor, 
 			return actor.Actor{}, fmt.Errorf("extend session: %w", err)
 		}
 	}
-	location, err := time.LoadLocation(found.Timezone)
-	if err != nil {
-		slog.ErrorContext(ctx, "stored time zone is unknown", "user_id", found.UserID, "error", err)
-		location = time.UTC
-	}
-	return actor.Actor{
-		UserID: found.UserID, Location: location, Currency: found.Currency,
-		Language: found.Language, Source: actor.App, Now: now,
-	}, nil
+	return actor.For(ctx, found.UserID, found.Timezone, found.Language, found.Currency, now), nil
 }
 
 // SignOut ends the session behind a token.
@@ -281,12 +278,31 @@ func (s *Service) UpdateSettings(ctx context.Context, a actor.Actor, input Setti
 		field.value.Apply(field.target)
 		check.Require(!field.value.IsNull() && field.valid(*field.target), field.name, "UNSUPPORTED")
 	}
+	if input.MutedNotices.Set {
+		if input.MutedNotices.IsNull() {
+			check.Require(false, "muted_notices", "UNSUPPORTED")
+		} else {
+			cleaned := make([]string, 0, len(*input.MutedNotices.Value))
+			ok := true
+			for _, group := range *input.MutedNotices.Value {
+				if !slices.Contains(validNoticeGroups, group) {
+					ok = false
+					break
+				}
+				if !slices.Contains(cleaned, group) {
+					cleaned = append(cleaned, group)
+				}
+			}
+			check.Require(ok, "muted_notices", "UNSUPPORTED")
+			user.MutedNotices = cleaned
+		}
+	}
 	if err := check.Err(); err != nil {
 		return Profile{}, err
 	}
 	if _, err := s.pool.Exec(ctx,
-		`UPDATE users SET language = $2, theme = $3, currency = $4, timezone = $5, updated_at = now() WHERE id = $1`,
-		a.UserID, user.Language, user.Theme, user.Currency, user.Timezone); err != nil {
+		`UPDATE users SET language = $2, theme = $3, currency = $4, timezone = $5, muted_notices = $6, updated_at = now() WHERE id = $1`,
+		a.UserID, user.Language, user.Theme, user.Currency, user.Timezone, user.MutedNotices); err != nil {
 		return Profile{}, fmt.Errorf("update settings: %w", err)
 	}
 	s.publisher.Publish(a.UserID, "account")
@@ -311,13 +327,16 @@ func (s *Service) Wipe(ctx context.Context, a actor.Actor) error {
 		}
 		// Children first: only some references cascade.
 		for _, table := range []string{
-			"ai_messages", "ai_deleted_usage", "change_sets", "transactions", "wallet_transfers", "wallet_adjustments",
+			"notices", "notice_keys", "ai_messages", "ai_deleted_usage", "change_sets", "transactions", "wallet_transfers", "wallet_adjustments",
 			"debt_entries", "debt_people", "goal_entries", "goals", "quick_entries", "recurring_rules",
 			"ignored_payments", "category_limits", "categories", "wallets",
 		} {
 			if _, err := tx.Exec(ctx, `DELETE FROM `+table+` WHERE user_id = $1`, a.UserID); err != nil {
 				return fmt.Errorf("wipe %s: %w", table, err)
 			}
+		}
+		if _, err := tx.Exec(ctx, `UPDATE users SET notices_checked_on = NULL WHERE id = $1`, a.UserID); err != nil {
+			return fmt.Errorf("reset notices_checked_on: %w", err)
 		}
 		return s.seeder.Seed(ctx, tx, a.UserID)
 	})

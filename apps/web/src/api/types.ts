@@ -5,6 +5,8 @@ import type { Schedule } from '../lib/schedule.ts'
 export type Amount = string
 export type Kind = 'expense' | 'income'
 
+export type NoticeGroup = 'limit' | 'short' | 'regular' | 'week'
+
 export interface Profile {
   id: string
   email: string
@@ -14,6 +16,7 @@ export interface Profile {
   language: 'vi' | 'en'
   theme: string
   currency: string
+  muted_notices: NoticeGroup[]
   onboarding: { has_wallet: boolean; has_transaction: boolean }
   /** Only true on development servers. */
   can_wipe: boolean
@@ -299,4 +302,17 @@ export interface ChatMessage {
   cards: ChatCard[]
   status: 'running' | 'done' | 'cancelled' | 'failed'
   created_at: string
+}
+
+export interface Notice {
+  id: string
+  kind: string
+  data: Record<string, unknown>
+  created_at: string
+  read: boolean
+}
+
+export interface NoticeList {
+  items: Notice[]
+  unread: number
 }
