@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import en from '@shared/i18n/en.json'
 import vi from '@shared/i18n/vi.json'
+import { readAllowance, timeLeft } from '../features/assistant/allowance.ts'
 import { amountSize, readable, tint } from './color.ts'
 import { addMonths, daysBetween, monthRange, periodOf, periodRange, todayIn, weekday } from './dates.ts'
 import { evaluate, exceeds, groupDigits, isCalculation, maxAmount, toAmount } from './formula.ts'
@@ -21,6 +22,20 @@ describe('texts', () => {
     expect(Object.keys(en)).toEqual(Object.keys(vi))
     const holes = (text: string) => (text.match(/\{\w+\}/g) ?? []).toSorted()
     for (const [key, text] of Object.entries(vi)) expect(holes(en[key as keyof typeof en]), key).toEqual(holes(text))
+  })
+})
+
+describe('assistant allowance', () => {
+  const data = { left_percent: 0, resets_at: '2026-12-27T17:00:00Z' }
+  test('one loaded before the last reset is full again', () => {
+    expect(readAllowance(data, Date.parse('2026-12-27T16:59:00Z'))?.left).toBe(0)
+    expect(readAllowance(data, Date.parse('2026-12-29T18:00:00Z'))).toEqual({ left: 100, resetsAt: new Date('2026-12-30T17:00:00Z') })
+    expect(readAllowance(undefined)).toBeNull()
+  })
+  test('the time left never reads as zero', () => {
+    const resetsAt = new Date('2026-12-27T17:00:00Z')
+    expect(timeLeft(resetsAt, Date.parse('2026-12-27T11:40:00Z'))).toEqual({ hours: 5, minutes: 20 })
+    expect(timeLeft(resetsAt, Date.parse('2026-12-27T16:59:50Z'))).toEqual({ hours: 0, minutes: 1 })
   })
 })
 

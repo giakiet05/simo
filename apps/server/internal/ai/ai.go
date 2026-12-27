@@ -138,9 +138,14 @@ func (m *Module) list(c *gin.Context) {
 		return
 	}
 	data := gin.H{"items": messages}
-	// Only the first page of the plain chat says where the assistant's memory starts.
+	// Only the first page of the plain chat says where the assistant's memory starts and
+	// how much of today's allowance is left.
 	if request.Cursor == "" && c.Query("q") == "" {
 		if data["remembered_from"], err = m.agent.RememberedFrom(c.Request.Context(), httpserver.Actor(c)); err != nil {
+			httpserver.Fail(c, err)
+			return
+		}
+		if data["allowance"], err = m.agent.Allowance(c.Request.Context(), httpserver.Actor(c)); err != nil {
 			httpserver.Fail(c, err)
 			return
 		}

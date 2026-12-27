@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"strings"
 	"sync"
 	"time"
@@ -63,6 +64,26 @@ func NewService(store *conversation.Store, services tools.Services, model llm.Cl
 	return service
 }
 
+// Allowance is what a user may still use today.
+type Allowance struct {
+	LeftPercent int       `json:"left_percent"` // 0 only when nothing is left
+	ResetsAt    time.Time `json:"resets_at"`    // next midnight on the user's clock
+}
+
+// Allowance returns what is left of today's model usage. Clients see a share instead of
+// tokens, so the size of the allowance can change without them.
+func (s *Service) Allowance(ctx context.Context, a actor.Actor) (Allowance, error) {
+	used, err := s.store.TokensSince(ctx, a, a.Today())
+	if err != nil {
+		return Allowance{}, err
+	}
+	allowance := Allowance{ResetsAt: a.StartOf(a.Today().AddDays(1))}
+	if left := s.config.DailyTokens - used; left > 0 {
+		allowance.LeftPercent = int(math.Ceil(100 * float64(left) / float64(s.config.DailyTokens)))
+	}
+	return allowance, nil
+}
+
 // Send starts answering a question and returns the turn to read from. The turn does
 // not depend on ctx, so it survives a lost connection. Sending the same id again
 // returns the same answer and runs nothing.
@@ -74,11 +95,11 @@ func (s *Service) Send(ctx context.Context, a actor.Actor, id uuid.UUID, questio
 	if allowed, _ := s.limiter.Allow(a.ID()); !allowed {
 		return nil, apperr.New(apperr.RateLimited, "Too many messages.")
 	}
-	used, err := s.store.TokensSince(ctx, a, a.Today())
+	allowance, err := s.Allowance(ctx, a)
 	if err != nil {
 		return nil, err
 	}
-	if used >= s.config.DailyTokens {
+	if allowance.LeftPercent == 0 {
 		return nil, apperr.New(apperr.RateLimited, "The daily allowance is used up.")
 	}
 	select {
