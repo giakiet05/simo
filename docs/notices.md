@@ -2,7 +2,7 @@
 
 - **Mã tài liệu**: SRS-SIMO-007
 - **Ngày**: 2026-12-27
-- **Trạng thái**: Đã duyệt ngày 2026-12-27. Chưa code
+- **Trạng thái**: Đã triển khai ngày 2026-12-27
 - **Plan triển khai**: [notices-plan.md](notices-plan.md)
 - **Bản vẽ**: mục "Thông báo chủ động" trong [design/canvas/index.html](design/canvas/index.html)
 

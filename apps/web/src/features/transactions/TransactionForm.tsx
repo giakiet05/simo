@@ -25,6 +25,10 @@ interface TransactionFormProps {
   transfer?: Transfer
   /** Opens the add form on the transfer tab, taking money from this wallet. */
   transferFrom?: string
+  /** Opens the add form on the transfer tab, sending money to this wallet. */
+  transferTo?: string
+  /** Pre-fills the amount when opening a transfer from a shortfall notice. */
+  transferAmount?: string
   /** What the add form has chosen already; all of it can still be changed. */
   preset?: { kind?: Kind; category_id?: string; wallet_id?: string }
   onClose: () => void
@@ -34,7 +38,7 @@ interface TransactionFormProps {
  * Adds or edits spending, income or a transfer between two wallets. A transfer is stored
  * apart from the other two, so an existing one never changes into them or back.
  */
-export function TransactionForm({ transaction, transfer: opened, transferFrom, preset, onClose }: TransactionFormProps) {
+export function TransactionForm({ transaction, transfer: opened, transferFrom, transferTo, transferAmount, preset, onClose }: TransactionFormProps) {
   const { t, today, money, instant } = useLocale()
   const { run, pending } = useAction()
   const { wallets, categories, defaultWallet } = useChoices()
@@ -43,15 +47,18 @@ export function TransactionForm({ transaction, transfer: opened, transferFrom, p
   const existing = transfer ?? transaction
   const usualKind = transaction && transaction.kind !== 'transfer' ? transaction.kind : (preset?.kind ?? 'expense')
   const [id, setId] = useState(newId)
-  const [kind, setKind] = useState<Kind | 'transfer'>(transfer || transferFrom !== undefined ? 'transfer' : usualKind)
+  const [kind, setKind] = useState<Kind | 'transfer'>(transfer || transferFrom !== undefined || transferTo !== undefined ? 'transfer' : usualKind)
   const moving = kind === 'transfer'
-  const amount = useAmount(existing?.amount, transfer ? null : transaction?.formula)
+  const amount = useAmount(existing?.amount ?? transferAmount, transfer ? null : transaction?.formula)
   const [categoryId, setCategoryId] = useState(transaction ? (transaction.category_id ?? '') : (preset?.category_id ?? ''))
   const [pickedWallet, setWallet] = useState(transfer?.from_wallet_id ?? transaction?.wallet_id ?? (transferFrom || preset?.wallet_id))
-  const [pickedTarget, setTarget] = useState(transfer?.to_wallet_id)
+  const [pickedTarget, setTarget] = useState(transfer?.to_wallet_id ?? transferTo)
   const [date, setDate] = useState(existing?.occurred_on ?? today)
   const [note, setNote] = useState(existing?.note ?? '')
-  const walletId = pickedWallet ?? defaultWallet?.id ?? ''
+  const fallbackSource = transferTo
+    ? (defaultWallet && defaultWallet.id !== transferTo ? defaultWallet.id : wallets.find((wallet) => wallet.id !== transferTo)?.id ?? '')
+    : (defaultWallet?.id ?? '')
+  const walletId = pickedWallet ?? fallbackSource
   const targetId = pickedTarget ?? wallets.find((wallet) => wallet.id !== walletId)?.id ?? ''
   const [before] = useState(() => JSON.stringify([kind, amount.text, categoryId, pickedWallet, pickedTarget, date, note]))
 

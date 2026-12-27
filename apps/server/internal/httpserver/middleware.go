@@ -55,12 +55,17 @@ func Recover(logger *slog.Logger) gin.HandlerFunc {
 	}
 }
 
-// Harden sets security headers and limits the body size.
-func Harden() gin.HandlerFunc {
+// Harden sets security headers and limits the body size. Routes listed in larger
+// (keyed by "METHOD /full/path") use their custom limit instead of maxBodyBytes.
+func Harden(larger map[string]int64) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		c.Header("X-Content-Type-Options", "nosniff")
 		c.Header("Cache-Control", "no-store")
-		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxBodyBytes)
+		limit := int64(maxBodyBytes)
+		if custom, ok := larger[c.Request.Method+" "+c.FullPath()]; ok && custom > 0 {
+			limit = custom
+		}
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, limit)
 		c.Next()
 	}
 }

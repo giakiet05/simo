@@ -10,6 +10,7 @@ import '../../ui/line_icon.dart';
 import '../../ui/theme.dart';
 import '../../ui/toast.dart';
 import 'card_bodies.dart';
+import 'receipt_card.dart';
 
 /// Draws one card of an answer: its content, its state and its buttons.
 class CardView extends ConsumerWidget {
@@ -27,6 +28,7 @@ class CardView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (card.type == 'receipt') return ReceiptCard(card);
     final parts = CardBodies(context, ref, l: ref.watch(l10nProvider), onAsk: onAsk, busy: busy).describe(card);
     if (parts == null) return const SizedBox.shrink();
     if (const {'choices', 'screen', 'export'}.contains(card.type)) return parts.body;
@@ -39,7 +41,13 @@ class CardView extends ConsumerWidget {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [parts.body, if (card.type == 'confirm') _Decision(card) else if (parts.saved != null || parts.link != null) _Footer(card, parts)],
+        children: [
+          parts.body,
+          if (card.type == 'confirm' || card.type == 'limit_plan')
+            _Decision(card)
+          else if (parts.saved != null || parts.link != null)
+            _Footer(card, parts),
+        ],
       ),
     );
   }
@@ -139,9 +147,21 @@ class _Decision extends ConsumerStatefulWidget {
 
 class _DecisionState extends ConsumerState<_Decision> {
   String? _outcome;
+  String? _undoId;
 
   Json get _payload => widget.card.payload as Json;
-  bool get _removes => (_payload['operation'] as String).endsWith('delete');
+  bool get _isLimitPlan => widget.card.type == 'limit_plan';
+  bool get _removes => !_isLimitPlan && (_payload['operation'] as String).endsWith('delete');
+  String get _doneKey => _isLimitPlan ? 'advice.applied' : (_removes ? 'ai.deleted' : 'ai.confirmed');
+
+  Future<void> _undo(String undoId) async {
+    if (await ref.read(changesProvider).undo(undoId) && mounted) {
+      setState(() {
+        _outcome = 'undone';
+        _undoId = null;
+      });
+    }
+  }
 
   Future<void> _decide(String choice) async {
     final l = ref.read(l10nProvider);
@@ -149,11 +169,15 @@ class _DecisionState extends ConsumerState<_Decision> {
     final reply = await changes.run((api) => api.post('/ai/actions/${widget.card.actionId}/$choice'));
     if (reply == null) return;
     final result = reply.data as Json;
-    if (mounted) setState(() => _outcome = result['status'] as String);
-    if (result['undo_id'] case final String undoId) {
-      ref
-          .read(toastProvider.notifier)
-          .show(Toast(l.t(_removes ? 'ai.deleted' : 'ai.confirmed'), action: (label: l.t('common.undo'), run: () => changes.undo(undoId))));
+    final undoId = result['undo_id'] as String?;
+    if (mounted) {
+      setState(() {
+        _outcome = result['status'] as String;
+        if (undoId != null) _undoId = undoId;
+      });
+    }
+    if (undoId != null) {
+      ref.read(toastProvider.notifier).show(Toast(l.t(_doneKey), action: (label: l.t('common.undo'), run: () => _undo(undoId))));
     }
   }
 
@@ -161,28 +185,33 @@ class _DecisionState extends ConsumerState<_Decision> {
   Widget build(BuildContext context) {
     final l = ref.watch(l10nProvider);
     final status = _outcome ?? widget.card.status;
+    final undoId = _undoId ?? widget.card.undoId;
     if (status != 'pending') {
       final (icon, key) = switch (status) {
-        'done' => (LineIcon.check, _removes ? 'ai.deleted' : 'ai.confirmed'),
+        'done' => (LineIcon.check, _doneKey),
         'undone' => (LineIcon.x, 'ai.undone'),
         'cancelled' => (LineIcon.x, 'ai.kept'),
         _ => (LineIcon.x, 'ai.expired'),
       };
-      return _FooterBox(children: [Expanded(child: _Outcome(icon, l.t(key), muted: true))]);
+      final highlight = status == 'done' && _isLimitPlan;
+      return _FooterBox(
+        children: [
+          Expanded(child: _Outcome(icon, l.t(key), muted: !highlight)),
+          if (highlight && undoId != null) TextButton(onPressed: () => _undo(undoId), child: Text(l.t('common.undo'))),
+        ],
+      );
     }
-    final count = (_payload['preview'] as Json)['count'] as int? ?? 1;
-    final many = _payload['operation'] == 'transaction_update' && count > 1;
+    final count = _isLimitPlan ? 1 : ((_payload['preview'] as Json)['count'] as int? ?? 1);
+    final many = !_isLimitPlan && _payload['operation'] == 'transaction_update' && count > 1;
+    final primaryLabel = _isLimitPlan
+        ? l.t('advice.apply')
+        : (_removes ? l.t('common.delete') : (many ? l.t('ai.updateAll', {'count': count}) : l.t('ai.agree')));
     return Padding(
       padding: const EdgeInsets.only(top: 12, bottom: 6),
       child: ButtonRow(
         children: [
           MainButton(l.t(_removes ? 'common.keep' : 'ai.skip'), kind: ButtonKind.soft, height: 48, onPressed: () => _decide('cancel')),
-          MainButton(
-            _removes ? l.t('common.delete') : (many ? l.t('ai.updateAll', {'count': count}) : l.t('ai.agree')),
-            kind: _removes ? ButtonKind.danger : ButtonKind.primary,
-            height: 48,
-            onPressed: () => _decide('confirm'),
-          ),
+          MainButton(primaryLabel, kind: _removes ? ButtonKind.danger : ButtonKind.primary, height: 48, onPressed: () => _decide('confirm')),
         ],
       ),
     );

@@ -2,6 +2,8 @@
 package actor
 
 import (
+	"context"
+	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
@@ -51,6 +53,20 @@ func (a Actor) StartOf(day calendar.Date) time.Time {
 func (a Actor) AsAI() Actor {
 	a.Source = AI
 	return a
+}
+
+// For builds an Actor from stored user settings, falling back to UTC when the time zone
+// cannot be loaded.
+func For(ctx context.Context, userID uuid.UUID, timezone, language, currency string, now time.Time) Actor {
+	location, err := time.LoadLocation(timezone)
+	if err != nil {
+		slog.ErrorContext(ctx, "stored time zone is unknown", "user_id", userID, "error", err)
+		location = time.UTC
+	}
+	return Actor{
+		UserID: userID, Location: location, Currency: currency,
+		Language: language, Source: App, Now: now,
+	}
 }
 
 // ID returns the user id for logs.

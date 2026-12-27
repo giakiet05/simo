@@ -2,8 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { api } from '../../api/client.ts'
-import { useRecurring } from '../../api/queries.ts'
-import type { Kind, RecurringRule, Transaction } from '../../api/types.ts'
+import { useRecurring, useRegularPayments } from '../../api/queries.ts'
+import type { Kind, RecurringRule, RegularPayment, Transaction } from '../../api/types.ts'
 import { useAction } from '../../lib/action.ts'
 import { amountSize, kindClass } from '../../lib/color.ts'
 import { addDays, weekday } from '../../lib/dates.ts'
@@ -24,48 +24,109 @@ export function RecurringPage() {
   const locale = useLocale()
   const { t, money, flow, soon } = locale
   const rules = useRecurring()
+  const regular = useRegularPayments()
   const { wallets } = useChoices()
-  const { run } = useAction()
-  const [form, setForm] = useState<{ rule?: RecurringRule } | null>(null)
+  const { run, pending } = useAction()
+  const [form, setForm] = useState<{ rule?: RecurringRule; draft?: RegularPayment } | null>(null)
+  const found = regular.data?.found ?? []
+  const hasRegular = (regular.data?.found.length ?? 0) > 0 || (regular.data?.tracked.length ?? 0) > 0
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={t('nav.recurring')}><Button icon={Plus} onClick={() => setForm({})}>{t('recurring.add')}</Button></PageHeader>
       <Load query={rules} heights={[112, 300]}>
-        {(data) => (
-          <>
-            <Hero label={t('recurring.upcoming', { days: data.days })} value={money(data.upcoming_expense)} side={[{ label: t('recurring.upcomingIncome'), value: money(data.upcoming_income) }]} />
-            {data.items.length === 0 && <Empty text={t('recurring.none')} />}
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(290px,1fr))] gap-3.5">
-              {data.items.map((rule) => {
-                const wallet = wallets.find((item) => item.id === rule.wallet_id)
-                return (
-                  <div key={rule.id} className="relative rounded-3xl bg-card p-4 transition-colors hover:bg-soft/70">
-                    <div className="flex items-start gap-3">
-                      <Tile icon={rule.category_icon} color={rule.category_color} size={48} />
-                      <div className="min-w-0 flex-1">
-                        {/* The button covers the card; the switch sits above it. */}
-                        <button type="button" onClick={() => setForm({ rule })} className="block max-w-full truncate text-left font-semibold after:absolute after:inset-0 after:rounded-3xl">{rule.name}</button>
-                        <span className="flex items-center gap-1.5 text-[13px] text-muted"><Glyph icon={wallet?.icon ?? 'wallet'} color={wallet?.color} size={14} /><span className="truncate">{rule.wallet_name}</span></span>
+        {(data) => {
+          const side = [
+            ...(hasRegular && regular.data ? [{ label: t('regular.yearly'), value: money(regular.data.yearly) }] : []),
+            { label: t('recurring.upcomingIncome'), value: money(data.upcoming_income) },
+          ]
+          return (
+            <>
+              <Hero label={t('recurring.upcoming', { days: data.days })} value={money(data.upcoming_expense)} side={side} />
+              {found.length > 0 && (
+                <section>
+                  <h2 className="mb-2 text-[17px] font-semibold">{t('regular.foundWeb')}</h2>
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(290px,1fr))] gap-3.5">
+                    {found.map((item) => (
+                      <div key={item.key} className="flex flex-col gap-3 rounded-3xl bg-card p-4">
+                        <div className="flex min-h-11 items-center gap-3">
+                          <Tile icon={item.category_icon} color={item.category_color} size={40} />
+                          <div className="min-w-0 flex-1">
+                            <span className="block truncate font-medium">{item.name}</span>
+                            <span className="block text-[13px] text-muted">
+                              {t(item.frequency === 'week' ? 'regular.weekly' : 'regular.monthly', { amount: money(item.amount) })}
+                            </span>
+                            {item.previous_amount && (
+                              <span className="block text-[13px] font-medium text-near-ink">
+                                {t('regular.before', { amount: money(item.previous_amount) })}
+                              </span>
+                            )}
+                          </div>
+                          <div className="shrink-0 text-right whitespace-nowrap">
+                            <span className="block font-semibold">{money(item.yearly)}</span>
+                            <span className="block text-[13px] text-muted">{t('regular.perYear')}</span>
+                          </div>
+                        </div>
+                        <div className="mt-auto flex gap-2.5">
+                          <button
+                            type="button"
+                            disabled={pending}
+                            onClick={() => run(() => api.post('/regular-payments/ignore', { key: item.key }), { done: t('regular.ignored', { name: item.name }) })}
+                            className="min-h-11 flex-1 rounded-2xl bg-white text-sm font-semibold text-muted transition-colors hover:bg-soft/60"
+                          >
+                            {t('regular.ignore')}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={pending}
+                            onClick={() => setForm({ draft: item })}
+                            className="min-h-11 flex-1 rounded-2xl bg-soft text-sm font-semibold text-brand transition-colors hover:bg-soft/80"
+                          >
+                            {t('regular.add')}
+                          </button>
+                        </div>
                       </div>
-                      <span className="relative">
-                        <Switch label={`${rule.name}, ${t(rule.is_active ? 'recurring.on' : 'recurring.off')}`} checked={rule.is_active} onChange={(is_active) => run(() => api.patch(`/recurring-rules/${rule.id}`, { is_active }))} />
-                      </span>
-                    </div>
-                    <div className="mt-3 flex min-h-10 items-end justify-between gap-3">
-                      <span className="text-lg font-medium whitespace-nowrap"><span className={`${amountSize(flow(rule.kind, rule.amount))} ${rule.is_active ? kindClass(rule.kind) : 'text-muted'}`}>{flow(rule.kind, rule.amount)}</span></span>
-                      <span className="text-right text-[13px] leading-snug">
-                        <span className="block">{describeSchedule(rule, locale)}</span>
-                        {rule.is_active && <span className="block text-muted">{t('recurring.nextOn', { date: soon(rule.next_run_on).toLowerCase() })}</span>}
-                      </span>
-                    </div>
+                    ))}
                   </div>
-                )
-              })}
-            </div>
-          </>
-        )}
+                </section>
+              )}
+              {data.items.length === 0 && found.length === 0 && <Empty text={t('recurring.none')} />}
+              {data.items.length > 0 && (
+                <section>
+                  {found.length > 0 && <h2 className="mb-2 text-[17px] font-semibold">{t('recurring.title')}</h2>}
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(290px,1fr))] gap-3.5">
+                    {data.items.map((rule) => {
+                      const wallet = wallets.find((item) => item.id === rule.wallet_id)
+                      return (
+                        <div key={rule.id} className="relative rounded-3xl bg-card p-4 transition-colors hover:bg-soft/70">
+                          <div className="flex items-start gap-3">
+                            <Tile icon={rule.category_icon} color={rule.category_color} size={48} />
+                            <div className="min-w-0 flex-1">
+                              {/* The button covers the card; the switch sits above it. */}
+                              <button type="button" onClick={() => setForm({ rule })} className="block max-w-full truncate text-left font-semibold after:absolute after:inset-0 after:rounded-3xl">{rule.name}</button>
+                              <span className="flex items-center gap-1.5 text-[13px] text-muted"><Glyph icon={wallet?.icon ?? 'wallet'} color={wallet?.color} size={14} /><span className="truncate">{rule.wallet_name}</span></span>
+                            </div>
+                            <span className="relative">
+                              <Switch label={`${rule.name}, ${t(rule.is_active ? 'recurring.on' : 'recurring.off')}`} checked={rule.is_active} onChange={(is_active) => run(() => api.patch(`/recurring-rules/${rule.id}`, { is_active }))} />
+                            </span>
+                          </div>
+                          <div className="mt-3 flex min-h-10 items-end justify-between gap-3">
+                            <span className="text-lg font-medium whitespace-nowrap"><span className={`${amountSize(flow(rule.kind, rule.amount))} ${rule.is_active ? kindClass(rule.kind) : 'text-muted'}`}>{flow(rule.kind, rule.amount)}</span></span>
+                            <span className="text-right text-[13px] leading-snug">
+                              <span className="block">{describeSchedule(rule, locale)}</span>
+                              {rule.is_active && <span className="block text-muted">{t('recurring.nextOn', { date: soon(rule.next_run_on).toLowerCase() })}</span>}
+                            </span>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </section>
+              )}
+            </>
+          )
+        }}
       </Load>
-      {form && <RuleForm rule={form.rule} onClose={() => setForm(null)} />}
+      {form && <RuleForm rule={form.rule} draft={form.draft} onClose={() => setForm(null)} />}
     </div>
   )
 }
@@ -73,24 +134,25 @@ export function RecurringPage() {
 const units: Record<Frequency, TextKey> = { day: 'freq.days', week: 'freq.weeks', month: 'freq.months', year: 'freq.years' }
 const presets: [TextKey, number[]][] = [['freq.everyDay', allWeekdays], ['freq.weekdays', [1, 2, 3, 4, 5]], ['freq.weekend', [6, 7]]]
 
-function RuleForm({ rule, onClose }: { rule?: RecurringRule; onClose: () => void }) {
+/** Form modal to add a recurring rule, edit one, or convert a detected regular payment. */
+function RuleForm({ rule, draft, onClose }: { rule?: RecurringRule; draft?: RegularPayment; onClose: () => void }) {
   const locale = useLocale()
-  const { t, today, money, weekdayName, dayTitle } = locale
+  const { t, today, money, soon, weekdayName, dayTitle } = locale
   const { run, pending } = useAction()
   const { wallets, categories, defaultWallet } = useChoices()
   const kinds = useKindOptions()
   const [id] = useState(newId)
-  const [kind, setKind] = useState<Kind>(rule?.kind ?? 'expense')
-  const [name, setName] = useState(rule?.name ?? '')
-  const amount = useAmount(rule?.amount)
-  const [categoryId, setCategoryId] = useState(rule?.category_id ?? '')
-  const [picked, setPicked] = useState(rule?.wallet_id)
+  const [kind, setKind] = useState<Kind>(rule?.kind ?? draft?.kind ?? 'expense')
+  const [name, setName] = useState(rule?.name ?? draft?.name ?? '')
+  const amount = useAmount(rule?.amount ?? draft?.amount)
+  const [categoryId, setCategoryId] = useState(rule?.category_id ?? draft?.category_id ?? '')
+  const [picked, setPicked] = useState(rule?.wallet_id ?? draft?.wallet_id)
   const walletId = picked ?? defaultWallet?.id ?? ''
-  const [frequency, setFrequency] = useState<Frequency>(rule?.frequency ?? 'month')
+  const [frequency, setFrequency] = useState<Frequency>(rule?.frequency ?? draft?.frequency ?? 'month')
   const [every, setEvery] = useState(rule?.every ?? 1)
-  const [weekdays, setWeekdays] = useState(rule?.weekdays ?? allWeekdays)
-  const [monthDay, setMonthDay] = useState(rule?.month_day ?? Number(today.slice(8)))
-  const [start, setStart] = useState<string | null>(null)
+  const [weekdays, setWeekdays] = useState(rule?.weekdays ?? (draft?.frequency === 'week' ? [weekday(draft.next_on)] : allWeekdays))
+  const [monthDay, setMonthDay] = useState(rule?.month_day ?? Number((draft?.next_on ?? today).slice(8)))
+  const [start, setStart] = useState<string | null>(draft?.next_on ?? null)
 
   const byWeekday = frequency === 'week' || (frequency === 'day' && every === 1)
   const schedule: Schedule = {
@@ -204,6 +266,9 @@ function RuleForm({ rule, onClose }: { rule?: RecurringRule; onClose: () => void
           <span className="text-muted">{t('recurring.next')}</span>
           <span aria-live="polite" className="font-semibold">{next ? dayTitle(next) : '–'}</span>
         </div>
+        {draft && next && (
+          <p className="text-center text-[13px] text-muted">{t('regular.from', { date: soon(next) })}</p>
+        )}
       </div>
     </Modal>
   )

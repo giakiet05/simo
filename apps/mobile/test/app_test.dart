@@ -163,11 +163,11 @@ void main() {
     server.offline = true;
     container.read(revisionProvider.notifier).bump();
     await tester.pumpAndSettle();
-    expect(find.text('Mất mạng'), findsOneWidget);
+    expect(find.text('Mất kết nối'), findsOneWidget);
     expect(find.text('500,000đ'), findsOneWidget);
     server.offline = false;
     await _tap(tester, 'Thử lại');
-    expect(find.text('Mất mạng'), findsNothing);
+    expect(find.text('Mất kết nối'), findsNothing);
   });
 
   testWidgets('an expired session returns to the sign-in screen and removes the data', (tester) async {
@@ -689,6 +689,99 @@ void main() {
 
     test('splits bold text', () {
       expect(richParts('a **b** c'), [(text: 'a ', bold: false), (text: 'b', bold: true), (text: ' c', bold: false)]);
+    });
+
+    testWidgets('manages memories in settings and hides them when AI is off', (tester) async {
+      final server = FakeServer()
+        ..on('GET /ai/memories', {
+          'items': [
+            {'id': 'm1', 'content': 'Quẹt thẻ là ví TPBank', 'created_at': '2026-12-27T01:00:00Z', 'updated_at': '2026-12-27T01:00:00Z'},
+          ],
+          'limit': 50,
+        })
+        ..on('POST /ai/memories', {
+          'id': 'm2',
+          'content': 'Lương 18 triệu',
+          'created_at': '2026-12-27T02:00:00Z',
+          'updated_at': '2026-12-27T02:00:00Z',
+        }, undoId: 'u1')
+        ..on('PATCH /ai/memories/m1', {
+          'id': 'm1',
+          'content': 'Quẹt thẻ là ví VCB',
+          'created_at': '2026-12-27T01:00:00Z',
+          'updated_at': '2026-12-27T03:00:00Z',
+        }, undoId: 'u2')
+        ..on('DELETE /ai/memories/m1', {'id': 'm1'}, undoId: 'u3')
+        ..on('POST /undo/u3', {'undone': true});
+      await startApp(tester, server);
+      await tester.tap(find.bySemanticsLabel('Cài đặt'));
+      await tester.pumpAndSettle();
+      expect(find.text('Trợ lý AI'), findsOneWidget);
+      expect(find.text('Bộ nhớ'), findsOneWidget);
+      expect(find.text('1'), findsOneWidget);
+
+      await _tap(tester, 'Bộ nhớ');
+      expect(find.text('Quẹt thẻ là ví TPBank'), findsOneWidget);
+
+      // Add a memory.
+      await _tapIcon(tester, 'Thêm điều cần nhớ');
+      await tester.enterText(find.byType(TextField), 'Lương 18 triệu');
+      await tester.pump();
+      await _tap(tester, 'Lưu');
+      expect(server.sent('POST /ai/memories'), hasLength(1));
+
+      // Edit and delete with undo.
+      await _tap(tester, 'Quẹt thẻ là ví TPBank');
+      await _tapIcon(tester, 'Xóa');
+      expect(server.sent('DELETE /ai/memories/m1'), hasLength(1));
+      await _tap(tester, 'Hoàn tác');
+      expect(server.sent('POST /undo/u3'), hasLength(1));
+      await _finish(tester);
+    });
+
+    testWidgets('shows empty memory state in settings', (tester) async {
+      final emptyServer = FakeServer()..on('GET /ai/memories', {'items': <Object>[], 'limit': 50});
+      await startApp(tester, emptyServer);
+      await tester.tap(find.bySemanticsLabel('Cài đặt'));
+      await tester.pumpAndSettle();
+      await _tap(tester, 'Bộ nhớ');
+      expect(find.text('AI chưa nhớ gì'), findsOneWidget);
+      expect(find.text('Mở Trợ lý AI'), findsOneWidget);
+    });
+
+    testWidgets('hides memory section when AI is off', (tester) async {
+      final offServer = FakeServer()..fail('GET /ai/memories', 503, 'AI_UNAVAILABLE');
+      await startApp(tester, offServer);
+      await tester.tap(find.bySemanticsLabel('Cài đặt'));
+      await tester.pumpAndSettle();
+      expect(find.text('Bộ nhớ'), findsNothing);
+    });
+
+    testWidgets('draws memory saved and deleted cards in chat', (tester) async {
+      Json card(String type, String undoId, String content) => {
+        'type': type,
+        'status': 'done',
+        'action_id': null,
+        'undo_id': undoId,
+        'payload': {'id': 'm1', 'content': content, 'created_at': '2026-12-27T01:00:00Z', 'updated_at': '2026-12-27T01:00:00Z'},
+      };
+      final server = FakeServer()
+        ..on('GET /ai/messages', {'items': <Object>[]})
+        ..stream('POST /ai/messages', [
+          ('started', {'message_id': 'm2'}),
+          ('card', card('memory_saved', 'u-save', 'Quẹt thẻ là ví TPBank')),
+          ('card', card('memory_deleted', 'u-del', 'Lương 18 triệu')),
+          ('done', {'status': 'done'}),
+        ]);
+      await startApp(tester, server);
+      await _tapIcon(tester, 'Trợ lý AI');
+      await tester.enterText(find.byType(TextField), 'nhớ giùm');
+      await tester.pump();
+      await _tapIcon(tester, 'Gửi');
+      expect(find.text('Quẹt thẻ là ví TPBank'), findsOneWidget);
+      expect(find.text('Đã nhớ'), findsOneWidget);
+      expect(find.text('Lương 18 triệu'), findsOneWidget);
+      expect(find.text('Đã quên'), findsOneWidget);
     });
   });
 }

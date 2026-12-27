@@ -86,3 +86,44 @@ func TestCompleteRejectsBrokenAnswers(t *testing.T) {
 		server.Close()
 	}
 }
+
+func TestEncodeImageAndCacheByteIdentity(t *testing.T) {
+	openai := NewOpenAI("https://api.openai.com/v1", "key", "model", "")
+	payload, err := openai.encode(Request{
+		Messages: []Message{
+			{Role: System, Content: "rules", Reusable: true},
+			{Role: User, Content: "Trả bằng MoMo", Image: []byte{1, 2, 3}},
+			{Role: User, Image: []byte{4, 5}},
+		},
+	})
+	require.NoError(t, err)
+	assert.Contains(t, string(payload), `{"type":"text","text":"rules","prompt_cache_breakpoint":{"mode":"explicit"}}`)
+
+	var body map[string]any
+	require.NoError(t, json.Unmarshal(payload, &body))
+	msgs := body["messages"].([]any)
+	withText := msgs[1].(map[string]any)["content"].([]any)
+	require.Len(t, withText, 2)
+	assert.Equal(t, map[string]any{"type": "text", "text": "Trả bằng MoMo"}, withText[0])
+	assert.Equal(t, map[string]any{
+		"type":      "image_url",
+		"image_url": map[string]any{"url": "data:image/jpeg;base64,AQID", "detail": "original"},
+	}, withText[1])
+
+	imageOnly := msgs[2].(map[string]any)["content"].([]any)
+	require.Len(t, imageOnly, 1)
+	assert.Equal(t, map[string]any{
+		"type":      "image_url",
+		"image_url": map[string]any{"url": "data:image/jpeg;base64,BAU=", "detail": "original"},
+	}, imageOnly[0])
+
+	other := NewOpenAI("http://localhost:11434/v1", "key", "model", "")
+	otherPayload, err := other.encode(Request{Messages: []Message{{Role: User, Image: []byte{4, 5}}}})
+	require.NoError(t, err)
+	assert.Contains(t, string(otherPayload), `"detail":"high"`)
+}
+
+func TestRedactImageDataInError(t *testing.T) {
+	got := redactImageData(`invalid url "data:image/jpeg;base64,AAAA1234" in request`)
+	assert.Equal(t, `invalid url "[image-redacted]" in request`, got)
+}

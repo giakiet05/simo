@@ -1,8 +1,9 @@
 import type {
-  Category, DebtDetail, DebtEntry, DebtList, DebtPerson, Goal, Kind, Overview, QuickEntry, RecurringList, RecurringRule, Transaction,
+  Category, DebtDetail, DebtEntry, DebtList, DebtPerson, Goal, Kind, Memory, Overview, QuickEntry, RecurringList, RecurringRule, Transaction,
   TransactionList, Transfer, Wallet, WalletDetail, WalletList,
 } from '../../api/types.ts'
 import type { LimitState } from '../../lib/limit.ts'
+import type { ReceiptPayload } from './receipt.ts'
 
 export interface TransactionsSaved { operation: string; items: Transaction[]; count: number; total: string; set?: Record<string, string> }
 export interface Named { operation: string; name: string; icon?: string; color?: string; amount?: string; kind?: string; detail?: string }
@@ -24,6 +25,44 @@ export interface Repetition { name: string; kind: Kind; amount: string; frequenc
 export interface GoalPlans { items: { id: string; name: string; target_amount: string; saved: string; missing: string; monthly_needed: string | null; average_monthly_deposit: string; projected_month: string | null; late: boolean | null }[] }
 interface Situation { month: MonthForecast; balance: BalanceForecast; cash_flow: string }
 export interface Assumption { type: string; name?: string; kind?: string; amount: string; on: string | null }
+export type PurchaseVerdict = 'ok' | 'tight' | 'goals' | 'short' | 'need_income'
+export interface PurchaseDelay { goal_id: string; name: string; amount: string; months: number | null }
+export interface PurchaseDay {
+  on: string
+  verdict: PurchaseVerdict
+  lowest_balance: string
+  lowest_on: string
+  reserved_for_goals: string
+  free: string
+  from_goals: string
+  delays: PurchaseDelay[]
+}
+export interface PurchaseIncome { amount: string; day: number | null; source: 'rule' | 'stated' }
+export interface PurchasePayload {
+  name: string
+  amount: string
+  keep: string
+  income: PurchaseIncome | null
+  day: PurchaseDay
+  wait: PurchaseDay | null
+  low_confidence: boolean
+}
+export interface ProposedLimit {
+  category_id: string
+  name: string
+  icon: string
+  color: string
+  usual: string
+  limit: string
+  cut: string
+}
+export interface LimitPlanPayload {
+  items: ProposedLimit[]
+  save: string | null
+  freed: string
+  enough: boolean
+  months_used: number
+}
 
 /** What every kind of card carries. The keys are the card types the server sends. */
 export interface Payloads {
@@ -62,4 +101,9 @@ export interface Payloads {
   export: { format: string; from: string | null; to: string | null }
   choices: { options: { label: string; detail?: string }[] }
   confirm: { operation: string; preview: TransactionsSaved | Named | Adjusted }
+  receipt: ReceiptPayload
+  purchase: PurchasePayload
+  limit_plan: LimitPlanPayload
+  memory_saved: Memory
+  memory_deleted: Memory
 }

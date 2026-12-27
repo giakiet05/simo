@@ -2,7 +2,7 @@
 
 - **Mã tài liệu**: SRS-SIMO-005
 - **Ngày**: 2026-12-27
-- **Trạng thái**: Chờ duyệt. Chưa code
+- **Trạng thái**: Đã triển khai trên nhánh `feat/spending-advice`
 - **Plan triển khai**: [spending-advice-plan.md](spending-advice-plan.md)
 - **Bản vẽ**: mục "Tư vấn chi tiêu" trong [design/canvas/index.html](design/canvas/index.html)
 

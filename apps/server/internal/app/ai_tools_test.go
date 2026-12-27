@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -21,6 +22,11 @@ func TestEveryToolWorks(t *testing.T) {
 	food := user.category("Ăn uống")
 	spent := user.spend("45000", "Cơm gà", object{"category_id": food})
 	spare := user.spend("1000", "Thừa", nil)
+	now := time.Now().UTC()
+	for i, amt := range []string{"1500000", "1800000", "2200000", "2500000"} {
+		day := time.Date(now.Year(), now.Month()-time.Month(4-i), 15, 0, 0, 0, 0, time.UTC).Format("2006-01-02")
+		user.spend(amt, "Ăn tháng", object{"category_id": food, "occurred_on": day})
+	}
 	person := user.ok("POST", "/debt-people", object{"name": "Nam"})["id"].(string)
 	debtEntry := user.ok("POST", "/debt-people/"+person+"/entries", object{"direction": "gave", "amount": "100000", "wallet_id": cash})["id"].(string)
 	goal := user.ok("POST", "/goals", object{"name": "Xe", "icon": "car", "color": "#0B6F67", "target_amount": "30000000", "target_date": "2030-01-01"})["id"].(string)
@@ -30,6 +36,7 @@ func TestEveryToolWorks(t *testing.T) {
 	quick := user.ok("POST", "/quick-entries", object{"name": "Cà phê", "amount": "25000"})["id"].(string)
 	transfer := user.ok("POST", "/transfers", object{"from_wallet_id": bank, "to_wallet_id": cash, "amount": "100000"})["id"].(string)
 	adjustment := user.ok("POST", "/wallet-adjustments", object{"wallet_id": cash, "actual_balance": "4000000"})["id"].(string)
+	mem := user.ok("POST", "/ai/memories", object{"content": "Lương về ngày 5"})["id"].(string)
 	_, undoID := user.changed("PATCH", "/transactions/"+spent, object{"note": "Cơm gà xối mỡ"})
 	look := object{"icon": "gift", "color": "#0B6F67"}
 	with := func(base object, more object) object {
@@ -66,6 +73,7 @@ func TestEveryToolWorks(t *testing.T) {
 		{"transaction_create", object{"items": []object{{"kind": "income", "amount": "15000000", "note": "Lương"}}}, "transactions_saved"},
 		{"transaction_update", object{"ids": []string{spent}, "amount": "55000", "category_id": nil}, "transaction_updated"},
 		{"transaction_delete", object{"ids": []string{spare}}, "confirm"},
+		{"receipt_create", object{"shop": "WinMart", "lines": []object{{"name": "Sữa tươi", "amount": "45000", "category_id": food}}}, "confirm"},
 		{"wallet_create", with(look, object{"name": "Ví phụ", "initial_balance": "1000"}), "wallet_saved"},
 		{"wallet_update", object{"id": bank, "name": "Techcombank"}, "wallet_saved"},
 		{"wallet_adjust", object{"wallet_id": bank, "actual_balance": "19000000"}, "confirm"},
@@ -94,10 +102,16 @@ func TestEveryToolWorks(t *testing.T) {
 		{"recurring_detect", show, "repetitions"},
 		{"goal_plan", show, "goal_plan"},
 		{"scenario_simulate", object{"show": true, "changes": []object{{"type": "purchase", "amount": "5000000"}, {"type": "category_spending", "percent": -20}}}, "scenario"},
+		{"purchase_check", object{"show": true, "name": "Tai nghe", "amount": "1000000", "income_amount": "18000000", "income_day": 5}, "purchase"},
+		{"limit_plan", object{"save": "300000"}, "confirm"},
 		{"calculate", object{"show": true, "expression": "(860000-60000)/4"}, "calculation"},
 		{"screen_open", object{"screen": "wallets"}, "screen"},
+		{"screen_open", object{"screen": "memories"}, "screen"},
 		{"export_create", object{"format": "xlsx"}, "export"},
 		{"choice_ask", object{"options": []object{{"label": "Tuấn Anh"}, {"label": "Tuấn IT", "detail": "Nợ 500k"}}}, "choices"},
+		{"memory_save", object{"content": "Quẹt thẻ là ví Ngân hàng"}, "memory_saved"},
+		{"memory_save", object{"id": mem, "content": "Lương về ngày 10"}, "memory_saved"},
+		{"memory_delete", object{"id": mem}, "memory_deleted"},
 		{"transfer_delete", object{"id": transfer}, "confirm"},
 		{"debt_entry_delete", object{"id": debtEntry}, "confirm"},
 		{"goal_entry_delete", object{"id": goalEntry}, "confirm"},

@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -62,9 +63,15 @@ type wireMessage struct {
 }
 
 type wirePart struct {
-	Type       string         `json:"type"`
-	Text       string         `json:"text"`
-	Breakpoint wireBreakpoint `json:"prompt_cache_breakpoint"`
+	Type       string          `json:"type"`
+	Text       string          `json:"text,omitempty"`
+	ImageURL   *wireImageURL   `json:"image_url,omitempty"`
+	Breakpoint *wireBreakpoint `json:"prompt_cache_breakpoint,omitempty"`
+}
+
+type wireImageURL struct {
+	URL    string `json:"url"`
+	Detail string `json:"detail"`
 }
 
 type wireBreakpoint struct {
@@ -131,8 +138,25 @@ func (o *OpenAI) encode(request Request) ([]byte, error) {
 	messages := make([]wireMessage, len(request.Messages))
 	for index, message := range request.Messages {
 		messages[index] = wireMessage{Role: message.Role, Content: message.Content, ToolCallID: message.ToolCallID}
-		if message.Reusable && o.marks {
-			messages[index].Content = []wirePart{{Type: "text", Text: message.Content, Breakpoint: wireBreakpoint{Mode: "explicit"}}}
+		if len(message.Image) > 0 {
+			var parts []wirePart
+			if message.Content != "" {
+				parts = append(parts, wirePart{Type: "text", Text: message.Content})
+			}
+			detail := "high"
+			if o.marks {
+				detail = "original"
+			}
+			parts = append(parts, wirePart{
+				Type: "image_url",
+				ImageURL: &wireImageURL{
+					URL:    "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(message.Image),
+					Detail: detail,
+				},
+			})
+			messages[index].Content = parts
+		} else if message.Reusable && o.marks {
+			messages[index].Content = []wirePart{{Type: "text", Text: message.Content, Breakpoint: &wireBreakpoint{Mode: "explicit"}}}
 		}
 		for _, call := range message.ToolCalls {
 			messages[index].ToolCalls = append(messages[index].ToolCalls, wireCall{
@@ -185,7 +209,23 @@ func (o *OpenAI) open(ctx context.Context, payload []byte) (io.ReadCloser, error
 	if err != nil {
 		detail = []byte("unreadable error body")
 	}
-	return nil, &statusError{response.StatusCode, string(detail)}
+	return nil, &statusError{response.StatusCode, redactImageData(string(detail))}
+}
+
+// redactImageData removes any inline data:image payload echoed by the provider
+// so photo bytes never reach server logs.
+func redactImageData(text string) string {
+	for {
+		start := strings.Index(text, "data:image")
+		if start < 0 {
+			return text
+		}
+		end := start + len("data:image")
+		for end < len(text) && text[end] != '"' && text[end] != '\'' && text[end] != ' ' && text[end] != '\n' && text[end] != '\r' && text[end] != '\t' {
+			end++
+		}
+		text = text[:start] + "[image-redacted]" + text[end:]
+	}
 }
 
 // decode reads server-sent events and joins tool calls that arrive in pieces.

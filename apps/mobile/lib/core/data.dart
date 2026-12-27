@@ -159,6 +159,12 @@ extension Resources on WidgetRef {
   /// Every recurring rule.
   AsyncValue<RecurringList> get recurring => _one('/recurring-rules', RecurringList.new);
 
+  /// Detected regular expenses and active recurring expenses with annual totals.
+  AsyncValue<RegularPayments> get regularPayments => _one('/regular-payments', RegularPayments.new);
+
+  /// Proactive notices for the signed-in user.
+  AsyncValue<NoticeList> get notices => _one('/notices', NoticeList.new);
+
   /// The debt book.
   AsyncValue<DebtList> get debts => _one('/debt-people', DebtList.new);
 
@@ -167,6 +173,9 @@ extension Resources on WidgetRef {
 
   /// Every quick entry.
   AsyncValue<List<QuickEntry>> get quickEntries => _one('/quick-entries', (json) => listOf(json['items'], QuickEntry.new));
+
+  /// Lasting facts remembered by the assistant.
+  AsyncValue<MemoryList> get memories => _one('/ai/memories', MemoryList.new);
 
   /// Income and expenses of every month, oldest first.
   AsyncValue<List<MonthFlow>> get cashFlow => _one('/stats/cash-flow', (json) => listOf(json['months'], MonthFlow.new));

@@ -1,6 +1,6 @@
 # Quét Hóa Đơn: Plan Triển Khai
 
-**Trạng thái**: Chưa làm. Viết ngày 2026-12-27 theo code của nhánh `feat/ai-allowance`.
+**Trạng thái**: Đã triển khai server, web, mobile và test tự động. Chưa đo thêm với hóa đơn thật.
 
 Đọc [receipt-scan.md](receipt-scan.md) trước. Tài liệu này nói **làm ở đâu và làm thế nào**, đặc tả nói **phải ra kết quả gì**. Hai bên mâu thuẫn thì theo đặc tả.
 

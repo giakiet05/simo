@@ -1,6 +1,6 @@
 import { Plus } from 'lucide-react'
-import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useEffect, useState } from 'react'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import { api } from '../../api/client.ts'
 import { useGoal, useGoals } from '../../api/queries.ts'
 import type { Goal, Look } from '../../api/types.ts'
@@ -20,7 +20,14 @@ import { Modal } from '../../ui/Modal.tsx'
 import { showToast } from '../../ui/toast.ts'
 import { X } from 'lucide-react'
 
-type Open = { form: 'goal'; goal?: Goal } | { form: 'deposit' | 'withdraw'; goal: Goal } | null
+/** Prefill values passed via router state from spending advice. */
+export interface GoalPrefill {
+  name: string
+  target_amount: string
+  target_date: string | null
+}
+
+type Open = { form: 'goal'; goal?: Goal; prefill?: GoalPrefill } | { form: 'deposit' | 'withdraw'; goal: Goal } | null
 
 const percentOf = (goal: Goal) => (Number(goal.target_amount) > 0 ? (Number(goal.saved) / Number(goal.target_amount)) * 100 : 0)
 
@@ -28,9 +35,14 @@ const percentOf = (goal: Goal) => (Number(goal.target_amount) > 0 ? (Number(goal
 export function GoalsPage() {
   const { t, money, ratio, date } = useLocale()
   const navigate = useNavigate()
+  const location = useLocation()
   const { id } = useParams()
   const goals = useGoals()
-  const [open, setOpen] = useState<Open>(null)
+  const initialPrefill = (location.state as { prefill?: GoalPrefill } | null)?.prefill
+  const [open, setOpen] = useState<Open>(() => (initialPrefill ? { form: 'goal', prefill: initialPrefill } : null))
+  useEffect(() => {
+    if (initialPrefill) navigate(location.pathname, { replace: true, state: null })
+  }, [initialPrefill, location.pathname, navigate])
   const sum = (items: Goal[], field: 'saved' | 'target_amount') => items.reduce((total, goal) => total + Number(goal[field]), 0)
   const close = () => setOpen(null)
   return (
@@ -63,7 +75,7 @@ export function GoalsPage() {
           )
         }}
       </Load>
-      {open?.form === 'goal' && <GoalForm goal={open.goal} onClose={close} />}
+      {open?.form === 'goal' && <GoalForm goal={open.goal} prefill={open.prefill} onClose={close} />}
       {open && open.form !== 'goal' && <EntryForm goal={open.goal} direction={open.form} onClose={close} />}
     </div>
   )
@@ -125,15 +137,15 @@ function GoalPanel({ goal, onOpen }: { goal: Goal; onOpen: (open: Open) => void 
   )
 }
 
-function GoalForm({ goal, onClose }: { goal?: Goal; onClose: () => void }) {
+function GoalForm({ goal, prefill, onClose }: { goal?: Goal; prefill?: GoalPrefill; onClose: () => void }) {
   const { t, today } = useLocale()
   const { run, pending } = useAction()
   const [id] = useState(newId)
-  const [name, setName] = useState(goal?.name ?? '')
+  const [name, setName] = useState(goal?.name ?? prefill?.name ?? '')
   const [look, setLook] = useState<Look>(goal ?? { icon: 'shield', color: '#1F9254' })
-  const target = useAmount(goal?.target_amount, null, maxBalance)
-  const [dated, setDated] = useState(goal ? goal.target_date !== null : true)
-  const [due, setDue] = useState(goal?.target_date ?? monthRange(addMonths(monthOf(today), 6)).to)
+  const target = useAmount(goal?.target_amount ?? prefill?.target_amount, null, maxBalance)
+  const [dated, setDated] = useState(goal ? goal.target_date !== null : prefill ? prefill.target_date !== null : true)
+  const [due, setDue] = useState(goal?.target_date ?? prefill?.target_date ?? monthRange(addMonths(monthOf(today), 6)).to)
   const [note, setNote] = useState(goal?.note ?? '')
   const [before] = useState(() => JSON.stringify([name, look.icon, look.color, target.text, dated, due, note]))
   const save = async () => {

@@ -80,6 +80,8 @@ class CardBodies {
       'debt_saved' => _saved(_debtSaved(DebtEntry(p['entry'] as Json), DebtPerson(p['person'] as Json)), 'ai.saved'),
       'goal_saved' => _saved(_goalSaved(p), 'ai.saved'),
       'recurring_saved' => _saved(_rule(RecurringRule(p)), 'ai.saved'),
+      'memory_saved' => _saved(_memoryRow(Memory(p)), 'memory.saved'),
+      'memory_deleted' => _saved(_memoryRow(Memory(p)), 'memory.deleted'),
       'undone' => _plain(Text(l.t('ai.undone'), style: Styles.section.copyWith(color: Palette.brand))),
       'stats' => _plain(_stats(p)),
       'comparison' => _plain(_comparison(p)),
@@ -94,6 +96,8 @@ class CardBodies {
         link: _screen('goals'),
       ),
       'scenario' => _plain(_scenario(p)),
+      'purchase' => _plain(_purchase(p)),
+      'limit_plan' => _plain(_limitPlan(p)),
       'calculation' => _plain(_big(p['expression'] as String, l.number(_num(p['result'])))),
       'screen' => _plain(_openButton(p)),
       'export' => _plain(_exportButton(p)),
@@ -112,6 +116,23 @@ class CardBodies {
   ({String label, VoidCallback open}) _view(Widget page) => (label: l.t('common.view'), open: () => openPage<void>(_context, page));
 
   Widget _column(List<Widget> children) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
+
+  Widget _memoryRow(Memory memory) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    child: Row(
+      children: [
+        Container(
+          width: _tile,
+          height: _tile,
+          decoration: BoxDecoration(color: Palette.soft, borderRadius: BorderRadius.circular(13)),
+          alignment: Alignment.center,
+          child: const Line(LineIcon.bookmark, size: 20, color: Palette.brand),
+        ),
+        const SizedBox(width: 12),
+        Expanded(child: Text(memory.content, style: Styles.body)),
+      ],
+    ),
+  );
 
   Widget _big(String label, String value, {Widget? aside, Color? color, bool end = false}) {
     final figure = Column(
@@ -911,4 +932,246 @@ class CardBodies {
         ),
     ],
   );
+
+  String _shortDay(String day) {
+    final parts = day.split('-');
+    return '${int.parse(parts[2])}/${int.parse(parts[1])}';
+  }
+
+  Widget _purchase(Json p) {
+    final name = p['name'] as String;
+    final amount = '${p['amount']}';
+    final keep = '${p['keep']}';
+    final income = p['income'] as Json?;
+    final day = p['day'] as Json;
+    final wait = p['wait'] as Json?;
+    final lowConfidence = p['low_confidence'] == true;
+    final verdict = day['verdict'] as String;
+    final isNo = verdict == 'goals' || verdict == 'short';
+    final twoCols = verdict != 'ok' && wait != null;
+    final delays = listOf(day['delays'], (json) => json);
+    final hasGoals = _num(day['reserved_for_goals']) > 0 || (wait != null && _num(wait['reserved_for_goals']) > 0) || delays.isNotEmpty;
+
+    final (badgeBg, badgeFg, badgeKey) = switch (verdict) {
+      'goals' || 'short' => (const Color(0xFFFBE3E4), const Color(0xFFB4232B), 'advice.no'),
+      'tight' => (const Color(0xFFFFF3CF), const Color(0xFF6E4D00), 'advice.tight'),
+      _ => (const Color(0xFFDDEFE5), const Color(0xFF14693B), 'advice.ok'),
+    };
+
+    final dayOn = day['on'] as String;
+    final dayColLabel = dayOn == l.today ? l.t('advice.today') : l.t('advice.onDay', {'date': _shortDay(dayOn)});
+    final basis = income == null
+        ? l.t('advice.basisKeep', {'keep': l.brief(keep)})
+        : (income['day'] != null
+              ? l.t('advice.basis', {'income': l.brief('${income['amount']}'), 'day': '${income['day']}', 'keep': l.brief(keep)})
+              : l.t('advice.basisIncome', {'income': l.brief('${income['amount']}'), 'keep': l.brief(keep)}));
+
+    Widget dataRow(String label, String left, {Color? leftColor, String? right, bool border = true}) => Container(
+      constraints: const BoxConstraints(minHeight: 42),
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      decoration: border
+          ? const BoxDecoration(
+              border: Border(top: BorderSide(color: Palette.line)),
+            )
+          : null,
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(label, style: Styles.body.copyWith(fontSize: 13.5, fontWeight: FontWeight.w400)),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            left,
+            softWrap: false,
+            textAlign: TextAlign.right,
+            style: Styles.strong.copyWith(fontSize: 13.5, color: leftColor ?? Palette.ink),
+          ),
+          if (twoCols) ...[
+            const SizedBox(width: 14),
+            ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 68),
+              child: Text(
+                right ?? '',
+                softWrap: false,
+                textAlign: TextAlign.right,
+                style: Styles.strong.copyWith(fontSize: 13.5, color: Palette.ink),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+
+    return _column([
+      Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Row(
+          children: [
+            const Tile('bag', color: '#D22F74', size: 40),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: Styles.body),
+                  const SizedBox(height: 1),
+                  Text(l.money(amount), style: Styles.strong),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(color: badgeBg, borderRadius: BorderRadius.circular(10)),
+              child: Text(
+                l.t(badgeKey),
+                softWrap: false,
+                style: Styles.small.copyWith(color: badgeFg, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+        ),
+      ),
+      if (twoCols)
+        Container(
+          constraints: const BoxConstraints(minHeight: 32),
+          padding: const EdgeInsets.only(top: 6, bottom: 2),
+          decoration: const BoxDecoration(
+            border: Border(top: BorderSide(color: Palette.line)),
+          ),
+          child: Row(
+            children: [
+              const Spacer(),
+              Text(dayColLabel, softWrap: false, style: Styles.small),
+              const SizedBox(width: 14),
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 68),
+                child: Text(
+                  l.t('advice.wait', {'date': _shortDay(wait['on'] as String)}),
+                  softWrap: false,
+                  textAlign: TextAlign.right,
+                  style: Styles.small.copyWith(color: Palette.brand, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+        ),
+      dataRow(
+        twoCols ? l.t('advice.lowest') : l.t('advice.lowestOn', {'date': _shortDay(day['lowest_on'] as String)}),
+        l.brief('${day['lowest_balance']}'),
+        leftColor: _num(day['lowest_balance']) < 0 ? Palette.expense : Palette.ink,
+        right: wait == null ? null : l.brief('${wait['lowest_balance']}'),
+        border: !twoCols,
+      ),
+      if (hasGoals && isNo) ...[
+        dataRow(
+          l.t('advice.fromGoals'),
+          l.brief('${day['from_goals']}'),
+          leftColor: _num(day['from_goals']) > 0 ? Palette.expense : Palette.ink,
+          right: wait == null ? null : (_num(wait['from_goals']) == 0 ? '0' : l.brief('${wait['from_goals']}')),
+        ),
+        for (final delay in delays)
+          dataRow(
+            delay['name'] as String,
+            delay['months'] != null
+                ? l.t('advice.late', {'count': delay['months'] as int})
+                : l.t('advice.missing', {'amount': l.brief('${delay['amount']}')}),
+            leftColor: Palette.expense,
+            right: l.t('advice.same'),
+          ),
+      ],
+      if (hasGoals && !isNo) ...[
+        dataRow(
+          l.t('advice.reserved'),
+          l.brief('${day['reserved_for_goals']}'),
+          right: wait == null ? null : l.brief('${wait['reserved_for_goals']}'),
+        ),
+        dataRow(l.t('advice.free'), l.brief('${day['free']}'), right: wait == null ? null : l.brief('${wait['free']}')),
+      ],
+      if (isNo)
+        Padding(
+          padding: const EdgeInsets.only(top: 4, bottom: 10),
+          child: MainButton(
+            l.t('advice.saveFor', {'name': name}),
+            kind: ButtonKind.soft,
+            height: 48,
+            onPressed: () =>
+                openPage<void>(_context, GoalForm(initialName: name, initialTargetAmount: amount, initialTargetDate: wait?['on'] as String?)),
+          ),
+        ),
+      Container(
+        padding: const EdgeInsets.only(top: 8, bottom: 4),
+        decoration: const BoxDecoration(
+          border: Border(top: BorderSide(color: Palette.line)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(basis, style: Styles.small),
+            if (lowConfidence) ...[const SizedBox(height: 4), Text(l.t('ai.lowConfidence'), style: Styles.small)],
+          ],
+        ),
+      ),
+    ]);
+  }
+
+  Widget _limitPlan(Json p) {
+    final items = listOf(p['items'], (json) => json);
+    final freed = '${p['freed']}';
+    final showFreed = p['save'] != null || _num(freed) > 0;
+    return _column([
+      Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: Row(
+          children: [
+            Expanded(child: Text(l.t('common.category'), style: Styles.small)),
+            const SizedBox(width: 8),
+            Text(l.t('advice.limitEach'), softWrap: false, style: Styles.small),
+          ],
+        ),
+      ),
+      for (final item in items)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            children: [
+              Tile(item['icon'] as String? ?? 'tag', color: item['color'] as String?, size: _tile),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(item['name'] as String, maxLines: 1, overflow: TextOverflow.ellipsis, style: Styles.body),
+                    Text(l.t('advice.usual', {'amount': l.money('${item['usual']}')}), style: Styles.small),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(l.money('${item['limit']}'), softWrap: false, style: Styles.strong),
+                  if (_num(item['cut']) > 0) Text(l.t('advice.cut', {'amount': l.brief('${item['cut']}')}), softWrap: false, style: Styles.small),
+                ],
+              ),
+            ],
+          ),
+        ),
+      if (showFreed)
+        Container(
+          margin: const EdgeInsets.only(top: 6),
+          padding: const EdgeInsets.only(top: 10, bottom: 4),
+          decoration: const BoxDecoration(
+            border: Border(top: BorderSide(color: Palette.line)),
+          ),
+          child: Row(
+            children: [
+              Expanded(child: Text(l.t('advice.freed'), style: Styles.label)),
+              const SizedBox(width: 8),
+              Text(l.money(freed), softWrap: false, style: Styles.title),
+            ],
+          ),
+        ),
+    ]);
+  }
 }

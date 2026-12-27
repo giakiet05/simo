@@ -28,10 +28,12 @@ CREATE TABLE users (
     avatar_url   TEXT,
     timezone     TEXT NOT NULL DEFAULT 'Asia/Ho_Chi_Minh',
     language     TEXT NOT NULL DEFAULT 'vi'     CHECK (language IN ('vi', 'en')),
-    theme        TEXT NOT NULL DEFAULT 'system' CHECK (theme IN ('light', 'dark', 'system')),
-    currency     CHAR(3) NOT NULL DEFAULT 'VND',
-    created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+    theme              TEXT NOT NULL DEFAULT 'system' CHECK (theme IN ('light', 'dark', 'system')),
+    currency           CHAR(3) NOT NULL DEFAULT 'VND',
+    muted_notices      TEXT[] NOT NULL DEFAULT '{}' CHECK (muted_notices <@ ARRAY['limit', 'short', 'regular', 'week']),
+    notices_checked_on DATE,
+    created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at         TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 CREATE TABLE sessions (
@@ -264,6 +266,33 @@ CREATE TABLE goal_entries (
 CREATE INDEX goal_entries_goal_idx ON goal_entries (goal_id, occurred_on DESC);
 CREATE INDEX goal_entries_user_idx ON goal_entries (user_id);
 
+-- Regular payments the user does not want suggested as recurring rules.
+CREATE TABLE ignored_payments (
+    user_id    UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    key        TEXT NOT NULL CHECK (char_length(key) BETWEEN 1 AND 200),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, key)
+);
+
+-- Things the server noticed. Clients write the sentence from kind and data.
+CREATE TABLE notices (
+    id         UUID PRIMARY KEY DEFAULT uuidv7(),
+    user_id    UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    kind       TEXT NOT NULL CHECK (kind IN ('limit_soon', 'limit_over', 'short', 'price', 'regular', 'week')),
+    data       JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    read_at    TIMESTAMPTZ
+);
+CREATE INDEX notices_user_idx ON notices (user_id, id DESC);
+
+-- What was already told. Kept longer than the notice, so nothing is repeated.
+CREATE TABLE notice_keys (
+    user_id    UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    key        TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, key)
+);
+
 -- ---------------------------------------------------------------------------
 -- Quick entries
 -- ---------------------------------------------------------------------------
@@ -318,6 +347,7 @@ CREATE TABLE ai_messages (
     role         TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
     reply_to     UUID,
     content      TEXT NOT NULL DEFAULT '',
+    has_image    BOOLEAN NOT NULL DEFAULT false,
     cards        JSONB NOT NULL DEFAULT '[]',
     tool_summary JSONB NOT NULL DEFAULT '[]',    -- compact tool results kept for follow-up questions
     status       TEXT NOT NULL DEFAULT 'done' CHECK (status IN ('running', 'done', 'cancelled', 'failed')),
@@ -345,6 +375,16 @@ CREATE TABLE ai_actions (
         REFERENCES change_sets (user_id, id) ON DELETE SET NULL (change_set_id)
 );
 CREATE INDEX ai_actions_message_idx ON ai_actions (message_id);
+
+-- Things the user asked the assistant to remember in every chat.
+CREATE TABLE ai_memories (
+    id         UUID PRIMARY KEY DEFAULT uuidv7(),
+    user_id    UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    content    TEXT NOT NULL CHECK (char_length(content) BETWEEN 1 AND 200),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX ai_memories_user_idx ON ai_memories (user_id, updated_at DESC);
 
 -- ---------------------------------------------------------------------------
 -- Views: the single definition of balances and of the transaction list

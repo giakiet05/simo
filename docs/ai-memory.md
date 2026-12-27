@@ -2,7 +2,7 @@
 
 - **Mã tài liệu**: SRS-SIMO-004
 - **Ngày**: 2026-12-27
-- **Trạng thái**: Chờ duyệt. Chưa code
+- **Trạng thái**: Đã triển khai trên server, web và mobile
 - **Plan triển khai**: [ai-memory-plan.md](ai-memory-plan.md)
 - **Bản vẽ**: mục "Bộ nhớ của AI" trong [design/canvas/index.html](design/canvas/index.html)
 

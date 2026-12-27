@@ -16,5 +16,5 @@ export default defineConfig({
     // The browser must see one origin, because the session is a same-site cookie.
     proxy: { '/api': { target: api, changeOrigin: false } },
   },
-  test: { include: ['src/**/*.test.ts'] },
+  test: { include: ['src/**/*.test.{ts,tsx}'] },
 })

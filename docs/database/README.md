@@ -3,7 +3,7 @@
 - **Trạng thái**: Đã làm, khớp với code
 - **Ngày**: 2026-12-25
 - **Hệ quản trị**: PostgreSQL 17 trở lên. Bản 17 chưa có `uuidv7()`, migration đầu tiên tự tạo
-- **Schema đầy đủ**: [schema.sql](schema.sql), gồm 18 bảng và 5 view, là kết quả sau migration `0003`. Migration nằm ở `apps/server/migrations/`.
+- **Schema đầy đủ**: [schema.sql](schema.sql), gồm 19 bảng và 5 view. Migration nằm ở `apps/server/migrations/`.
 
 ---
 
@@ -33,8 +33,12 @@ erDiagram
     users ||--o{ debt_people : "ghi"
     users ||--o{ goals : "đặt"
     users ||--o{ change_sets : "hoàn tác"
+    users ||--o{ ignored_payments : "bỏ qua gợi ý"
+    users ||--o{ notices : "thông báo"
+    users ||--o{ notice_keys : "đã báo"
     users ||--o{ ai_messages : "chat"
     users ||--o| ai_deleted_usage : "token đã dùng"
+    users ||--o{ ai_memories : "bộ nhớ AI"
 
     categories ||--o{ category_limits : "hạn mức theo tháng"
     categories |o--o{ transactions : "phân loại"
@@ -150,6 +154,23 @@ erDiagram
         date next_run_on
         boolean is_active
     }
+    ignored_payments {
+        uuid user_id PK, FK
+        text key PK "tên đã chuẩn hóa"
+    }
+    notices {
+        uuid id PK
+        uuid user_id FK
+        text kind "limit_soon, limit_over, short, price, regular, week"
+        jsonb data
+        timestamptz created_at
+        timestamptz read_at
+    }
+    notice_keys {
+        uuid user_id PK, FK
+        text key PK
+        timestamptz created_at
+    }
     quick_entries {
         uuid id PK
         uuid user_id FK
@@ -263,10 +284,16 @@ erDiagram
         text status "pending, done, cancelled, failed, undone"
         uuid change_set_id FK
     }
+    ai_memories {
+        uuid id PK
+        uuid user_id FK
+        text content "tối đa 200 ký tự, tối đa 50 dòng mỗi tài khoản"
+    }
     users ||--o{ sessions : ""
     users ||--o{ change_sets : ""
     users ||--o| ai_deleted_usage : ""
     users ||--o{ ai_messages : ""
+    users ||--o{ ai_memories : ""
     ai_messages ||--o{ ai_actions : ""
     change_sets |o--o{ ai_actions : ""
 ```
