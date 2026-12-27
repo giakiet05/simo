@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -16,12 +18,16 @@ const messagesPath = '/ai/messages';
 /// Error code of a question that never reached the server.
 const offlineCode = 'OFFLINE';
 
+const _maxCachedPhotos = 5;
+const _photoTimeout = Duration(seconds: 60);
+
 /// An answer that is still arriving.
 class LiveTurn {
   /// Creates a turn that has just been sent.
   const LiveTurn({
     required this.id,
     required this.question,
+    this.image,
     this.replyId,
     this.tool,
     this.text = '',
@@ -35,6 +41,9 @@ class LiveTurn {
 
   /// What was asked.
   final String question;
+
+  /// Photo bytes attached to this turn, if any.
+  final Uint8List? image;
 
   /// Id of the answer, once the server has accepted the question.
   final String? replyId;
@@ -57,6 +66,7 @@ class LiveTurn {
   LiveTurn _with({String? replyId, String? tool, String? text, List<ChatCard>? cards, bool? ended, String? error}) => LiveTurn(
     id: id,
     question: question,
+    image: image,
     replyId: replyId ?? this.replyId,
     // A tool is only named until something else happens.
     tool: tool,
@@ -89,6 +99,7 @@ class LiveTurn {
 /// Leaving the screen only stops listening. The server finishes the answer.
 class Chat extends Notifier<LiveTurn?> {
   StreamSubscription<ServerEvent>? _stream;
+  final Map<String, Uint8List> _photos = {};
 
   @override
   LiveTurn? build() {
@@ -99,22 +110,36 @@ class Chat extends Notifier<LiveTurn?> {
   /// Whether an answer is arriving.
   bool get isRunning => state != null && !state!.ended;
 
-  /// Sends a question.
-  void ask(String question) => _send(LiveTurn(id: newId(), question: question));
+  /// Returns the in-memory photo bytes for a sent message id, if still cached.
+  Uint8List? photoFor(String messageId) => _photos[messageId];
+
+  void _rememberPhoto(String id, Uint8List bytes) {
+    _photos.remove(id);
+    _photos[id] = bytes;
+    while (_photos.length > _maxCachedPhotos) {
+      _photos.remove(_photos.keys.first);
+    }
+  }
+
+  /// Sends a question, optionally with a receipt photo.
+  void ask(String question, {Uint8List? image}) => _send(LiveTurn(id: newId(), question: question, image: image));
 
   /// Sends the failed question again with the same id, so the server never answers it twice.
   void retry() {
     final turn = state;
-    if (turn != null && turn.ended) _send(LiveTurn(id: turn.id, question: turn.question));
+    if (turn != null && turn.ended) _send(LiveTurn(id: turn.id, question: turn.question, image: turn.image));
   }
 
   void _send(LiveTurn turn) {
     if (isRunning) return;
+    if (turn.image != null) _rememberPhoto(turn.id, turn.image!);
     unawaited(_stream?.cancel());
     state = turn;
+    final body = <String, Object?>{'id': turn.id, 'content': turn.question};
+    if (turn.image != null) body['image'] = base64Encode(turn.image!);
     _stream = ref
         .read(apiProvider)
-        .events('POST', messagesPath, {'id': turn.id, 'content': turn.question})
+        .events('POST', messagesPath, body, turn.image != null ? _photoTimeout : null)
         .listen(
           (event) => state = state?.on(event),
           onError: (Object error) {
@@ -152,7 +177,10 @@ class Chat extends Notifier<LiveTurn?> {
       await ref.read(cacheProvider).forget(messagesPath);
       return reply;
     }, done: (_) => words);
-    if (reply != null && ref.mounted) state = null;
+    if (reply != null && ref.mounted) {
+      _photos.clear();
+      state = null;
+    }
   }
 
   /// Asks the server to stop the current answer.
@@ -168,8 +196,9 @@ final chatProvider = NotifierProvider.autoDispose<Chat, LiveTurn?>(Chat.new);
 final _analysis = RegExp(r'^stats_|_(forecast|anomalies|detect|plan|simulate)$|^calculate$');
 
 /// Says in general words what a tool does, as a key of the dictionaries.
-String stepKey(String? tool) {
-  if (tool == null) return 'ai.thinking';
+String stepKey(String? tool, {bool hasImage = false}) {
+  if (tool == null) return hasImage ? 'receipt.reading' : 'ai.thinking';
+  if (tool == 'receipt_create') return 'receipt.reading';
   if (tool.endsWith('_view')) return 'ai.step.view';
   return _analysis.hasMatch(tool) ? 'ai.step.analyze' : 'ai.step.write';
 }

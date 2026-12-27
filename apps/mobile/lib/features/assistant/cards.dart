@@ -10,6 +10,7 @@ import '../../ui/line_icon.dart';
 import '../../ui/theme.dart';
 import '../../ui/toast.dart';
 import 'card_bodies.dart';
+import 'receipt_card.dart';
 
 /// Draws one card of an answer: its content, its state and its buttons.
 class CardView extends ConsumerWidget {
@@ -27,6 +28,7 @@ class CardView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (card.type == 'receipt') return ReceiptCard(card);
     final parts = CardBodies(context, ref, l: ref.watch(l10nProvider), onAsk: onAsk, busy: busy).describe(card);
     if (parts == null) return const SizedBox.shrink();
     if (const {'choices', 'screen', 'export'}.contains(card.type)) return parts.body;

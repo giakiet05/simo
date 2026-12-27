@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,10 +14,12 @@ import '../../ui/line_icon.dart';
 import '../../ui/pickers.dart';
 import '../../ui/sheet.dart';
 import '../../ui/theme.dart';
+import '../../ui/toast.dart';
 import '../transactions/transaction_rows.dart';
 import 'allowance.dart';
 import 'cards.dart';
 import 'chat.dart';
+import 'photo.dart';
 import 'speech.dart';
 
 const _starters = [
@@ -43,11 +46,27 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
   final _scroll = ScrollController();
   bool _searching = false;
   String _query = '';
+  Uint8List? _pendingPhoto;
   Timer? _typing;
   Timer? _poll;
   Timer? _reset;
 
   L10n get _l => ref.read(l10nProvider);
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_recoverLostPhoto());
+  }
+
+  Future<void> _recoverLostPhoto() async {
+    try {
+      final bytes = await ref.read(photoPickerProvider).retrieveLost();
+      if (bytes != null && mounted) setState(() => _pendingPhoto = bytes);
+    } on Exception {
+      // Ignore platforms that do not support lost-data recovery.
+    }
+  }
 
   @override
   void dispose() {
@@ -60,13 +79,24 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
     super.dispose();
   }
 
-  void _send(String question) {
+  void _send(String question, {Uint8List? image}) {
     final trimmed = question.trim();
-    if (trimmed.isEmpty || ref.read(chatProvider.notifier).isRunning) return;
+    if ((trimmed.isEmpty && image == null) || ref.read(chatProvider.notifier).isRunning) return;
     _closeSearch();
     _text.clear();
+    if (image != null) setState(() => _pendingPhoto = null);
     if (_scroll.hasClients) _scroll.jumpTo(0);
-    ref.read(chatProvider.notifier).ask(trimmed);
+    ref.read(chatProvider.notifier).ask(trimmed, image: image);
+  }
+
+  Future<void> _pickPhoto() async {
+    FocusScope.of(context).unfocus();
+    try {
+      final bytes = await askPhotoSource(context, ref);
+      if (bytes != null && mounted) setState(() => _pendingPhoto = bytes);
+    } on Exception {
+      if (mounted) ref.read(toastProvider.notifier).show(Toast(_l.t('receipt.badPhoto'), isError: true));
+    }
   }
 
   void _closeSearch() {
@@ -209,7 +239,10 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
           children: [
             if (isNewDay) _DayLine(l.dayTitle(day)),
             if (message.id == rememberedFrom) _DayLine(l.t('ai.remembers'), color: Palette.brand),
-            if (message.role == 'user') _Question(message.content) else _saved(l, message, busy: live != null && !live.ended),
+            if (message.role == 'user')
+              _Question(message.content, photo: ref.read(chatProvider.notifier).photoFor(message.id), hasImage: message.hasImage)
+            else
+              _saved(l, message, busy: live != null && !live.ended),
           ],
         );
       },
@@ -233,53 +266,103 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
     padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
     child: SafeArea(
       top: false,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Expanded(
-            child: DecoratedBox(
-              decoration: BoxDecoration(color: Palette.card, borderRadius: BorderRadius.circular(26)),
+          if (_pendingPhoto case final bytes?)
+            Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(color: Palette.card, borderRadius: BorderRadius.circular(20)),
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _text,
-                      minLines: 1,
-                      maxLines: 5,
-                      maxLength: _maxQuestion,
-                      textCapitalization: TextCapitalization.sentences,
-                      style: Styles.body,
-                      decoration: InputDecoration(
-                        hintText: l.t('ai.placeholder'),
-                        hintStyle: Styles.label.copyWith(fontSize: 14),
-                        counterText: '',
-                        border: InputBorder.none,
-                        contentPadding: const EdgeInsets.fromLTRB(18, 14, 4, 14),
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Image.memory(bytes, width: 56, height: 56, fit: BoxFit.cover),
                       ),
-                    ),
+                      Positioned(
+                        top: -6,
+                        right: -6,
+                        child: GestureDetector(
+                          onTap: () => setState(() => _pendingPhoto = null),
+                          child: Semantics(
+                            button: true,
+                            label: l.t('receipt.remove'),
+                            child: Container(
+                              width: 22,
+                              height: 22,
+                              decoration: const BoxDecoration(color: Palette.ink, shape: BoxShape.circle),
+                              child: const Center(child: Line(LineIcon.x, size: 13, color: Colors.white, width: 2.4)),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  Padding(
-                    padding: const EdgeInsets.only(right: 4, bottom: 4),
-                    child: IconAction(LineIcon.mic, label: l.t('ai.speak'), color: Palette.brand, onPressed: _speak),
-                  ),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(l.t('receipt.privacy'), style: Styles.small)),
                 ],
               ),
             ),
-          ),
-          const SizedBox(width: 8),
-          if (running)
-            _RoundButton(LineIcon.square, label: l.t('ai.stop'), color: Palette.lossInk, onPressed: ref.read(chatProvider.notifier).stop)
-          else
-            ListenableBuilder(
-              listenable: _text,
-              builder: (context, _) => _RoundButton(
-                LineIcon.arrowUp,
-                label: _l.t('ai.send'),
-                color: Palette.brand,
-                onPressed: _text.text.trim().isEmpty ? null : () => _send(_text.text),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(color: Palette.card, borderRadius: BorderRadius.circular(26)),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _text,
+                          minLines: 1,
+                          maxLines: 5,
+                          maxLength: _maxQuestion,
+                          textCapitalization: TextCapitalization.sentences,
+                          style: Styles.body,
+                          decoration: InputDecoration(
+                            hintText: l.t('ai.placeholder'),
+                            hintStyle: Styles.label.copyWith(fontSize: 14),
+                            counterText: '',
+                            border: InputBorder.none,
+                            contentPadding: const EdgeInsets.fromLTRB(18, 14, 4, 14),
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: IconAction(LineIcon.camera, label: l.t('receipt.send'), color: Palette.brand, onPressed: running ? null : _pickPhoto),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(right: 4, bottom: 4),
+                        child: IconAction(LineIcon.mic, label: l.t('ai.speak'), color: Palette.brand, onPressed: _speak),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ),
+              const SizedBox(width: 8),
+              if (running)
+                _RoundButton(LineIcon.square, label: l.t('ai.stop'), color: Palette.lossInk, onPressed: ref.read(chatProvider.notifier).stop)
+              else
+                ListenableBuilder(
+                  listenable: _text,
+                  builder: (context, _) {
+                    final canSend = _text.text.trim().isNotEmpty || _pendingPhoto != null;
+                    return _RoundButton(
+                      LineIcon.arrowUp,
+                      label: _l.t('ai.send'),
+                      color: Palette.brand,
+                      onPressed: canSend ? () => _send(_text.text, image: _pendingPhoto) : null,
+                    );
+                  },
+                ),
+            ],
+          ),
         ],
       ),
     ),
@@ -349,16 +432,58 @@ class _Bubble extends StatelessWidget {
   );
 }
 
-class _Question extends StatelessWidget {
-  const _Question(this.text);
+class _Question extends ConsumerWidget {
+  const _Question(this.text, {this.photo, this.hasImage = false});
 
   final String text;
+  final Uint8List? photo;
+  final bool hasImage;
 
   @override
-  Widget build(BuildContext context) => _Bubble(
-    mine: true,
-    child: Text(text, style: Styles.body.copyWith(color: Colors.white)),
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = ref.watch(l10nProvider);
+    return Align(
+      alignment: Alignment.centerRight,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          if (photo != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 5, bottom: 2),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(18),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 220, maxWidth: 220),
+                  child: Image.memory(photo!, fit: BoxFit.cover),
+                ),
+              ),
+            )
+          else if (hasImage)
+            Container(
+              margin: const EdgeInsets.only(top: 5, bottom: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(color: Palette.soft, borderRadius: BorderRadius.circular(16)),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Line(LineIcon.image, size: 15, color: Palette.brand),
+                  const SizedBox(width: 6),
+                  Text(
+                    l.t('receipt.photo'),
+                    style: Styles.small.copyWith(color: Palette.brand, fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ),
+            ),
+          if (text.isNotEmpty)
+            _Bubble(
+              mine: true,
+              child: Text(text, style: Styles.body.copyWith(color: Colors.white)),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Splits **bold** parts from the rest. The assistant is told not to use other formatting.
@@ -463,8 +588,14 @@ class _Live extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Question(turn.question),
-        _Answer(text: turn.text, cards: turn.cards, onAsk: onAsk, busy: !turn.ended, working: turn.ended ? null : l.t(stepKey(turn.tool))),
+        _Question(turn.question, photo: turn.image, hasImage: turn.image != null),
+        _Answer(
+          text: turn.text,
+          cards: turn.cards,
+          onAsk: onAsk,
+          busy: !turn.ended,
+          working: turn.ended ? null : l.t(stepKey(turn.tool, hasImage: turn.image != null)),
+        ),
         if (turn.error != null)
           Semantics(
             liveRegion: true,

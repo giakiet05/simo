@@ -288,6 +288,7 @@ extension type ChatMessage(Json json) {
   String get role => json['role'] as String;
   String? get replyTo => json['reply_to'] as String?;
   String get content => json['content'] as String;
+  bool get hasImage => json['has_image'] as bool? ?? false;
   List<ChatCard> get cards => listOf(json['cards'], ChatCard.new);
   String get status => json['status'] as String;
   String get createdAt => json['created_at'] as String;
