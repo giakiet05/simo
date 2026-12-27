@@ -16,6 +16,7 @@ services:
       WEB_ORIGINS: ${WEB_ORIGINS:?}
       # The proxies in front are always on a private network.
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
+      CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-}
       AI_ENABLED: ${AI_ENABLED:-true}
       AI_BASE_URL: ${AI_BASE_URL:-https://api.openai.com/v1}
       AI_API_KEY: ${AI_API_KEY:-}

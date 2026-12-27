@@ -245,7 +245,7 @@ sequenceDiagram
 
 ```mermaid
 flowchart LR
-    Net[Máy trong Tailscale] --> Proxy[Traefik]
+    Net[Internet] --> CDN[Cloudflare] --> Proxy[Traefik]
     Proxy -->|simo.giakiet.io.vn| Web[web: nginx và tệp tĩnh]
     Proxy -->|simo.giakiet.io.vn/api và simo-api.giakiet.io.vn| Server[server]
     Server --> PG[(PostgreSQL chung)]
