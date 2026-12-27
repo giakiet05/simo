@@ -350,9 +350,8 @@ func (s *Store) TokensSince(ctx context.Context, a actor.Actor, day calendar.Dat
 }
 
 func tokensSince(ctx context.Context, q postgres.Querier, a actor.Actor, day calendar.Date) (int, error) {
-	start := time.Date(day.Year(), day.Time().Month(), day.Day(), 0, 0, 0, 0, a.Location)
 	return postgres.Scalar[int](ctx, q, `SELECT COALESCE((SELECT sum(tokens) FROM ai_messages WHERE user_id = $1 AND created_at >= $2), 0)
-		+ COALESCE((SELECT tokens FROM ai_deleted_usage WHERE user_id = $1 AND deleted_at >= $2), 0)`, a.UserID, start)
+		+ COALESCE((SELECT tokens FROM ai_deleted_usage WHERE user_id = $1 AND deleted_at >= $2), 0)`, a.UserID, a.StartOf(day))
 }
 
 // AddAction records a finished change, or a proposal when changeSet is nil and status

@@ -14,6 +14,7 @@ import '../../ui/pickers.dart';
 import '../../ui/sheet.dart';
 import '../../ui/theme.dart';
 import '../transactions/transaction_rows.dart';
+import 'allowance.dart';
 import 'cards.dart';
 import 'chat.dart';
 import 'speech.dart';
@@ -44,6 +45,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
   String _query = '';
   Timer? _typing;
   Timer? _poll;
+  Timer? _reset;
 
   L10n get _l => ref.read(l10nProvider);
 
@@ -51,6 +53,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
   void dispose() {
     _typing?.cancel();
     _poll?.cancel();
+    _reset?.cancel();
     _text.dispose();
     _search.dispose();
     _scroll.dispose();
@@ -106,6 +109,11 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
     if (!running && messages.any((message) => message.status == 'running')) {
       _poll = Timer(const Duration(seconds: 2), () => ref.invalidate(pagesProvider(path)));
     }
+    // Search results do not carry it, so it always comes from the whole conversation.
+    final allowance = Allowance.of(ref.pages(messagesPath).value?.pages.firstOrNull?['allowance']);
+    _reset?.cancel();
+    // Midnight gives a new allowance, also to a screen that stays open.
+    if (allowance != null) _reset = Timer(allowance.wait, () => setState(() {}));
     return PopScope(
       canPop: !_searching,
       onPopInvokedWithResult: (didPop, _) {
@@ -138,6 +146,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
                   child: Text(l.t('nav.assistant'), style: Styles.title.copyWith(color: Colors.white)),
                 ),
                 if (!off) ...[
+                  if (allowance != null) AllowanceButton(allowance),
                   IconAction(LineIcon.search, label: l.t('ai.search'), onPressed: () => setState(() => _searching = true)),
                   if (messages.isNotEmpty || live != null) IconAction(LineIcon.trash, label: l.t('ai.clear'), onPressed: running ? null : _clear),
                 ],
@@ -151,8 +160,12 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
                 children: [
                   const Padding(padding: EdgeInsets.fromLTRB(16, 12, 16, 0), child: OfflineBanner()),
                   Expanded(child: _conversation(l, history, messages, live, path)),
-                  if (messages.isNotEmpty || live != null) _TipRow(busy: running, onPick: _send),
-                  _composer(l, running: running),
+                  if (allowance != null && allowance.isUsedUp && !running)
+                    AllowanceUsedUp(allowance)
+                  else ...[
+                    if (messages.isNotEmpty || live != null) _TipRow(busy: running, onPick: _send),
+                    _composer(l, running: running),
+                  ],
                 ],
               ),
       ),

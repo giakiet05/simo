@@ -1,9 +1,10 @@
-import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ApiError, api, query } from '../../api/client.ts'
+import { ApiError, api, query, type Reply } from '../../api/client.ts'
 import { streamAnswer } from '../../api/stream.ts'
-import type { ChatCard, ChatMessage } from '../../api/types.ts'
+import type { ChatCard, ChatPage } from '../../api/types.ts'
 import { newId } from '../../lib/uuid.ts'
+import { readAllowance } from './allowance.ts'
 
 /** An answer that is still arriving. */
 export interface LiveTurn {
@@ -48,13 +49,24 @@ export function useChat(search: string) {
   const stream = useRef<AbortController | null>(null)
   const history = useInfiniteQuery({
     queryKey: [messagesKey, search],
-    queryFn: ({ pageParam, signal }) => api.get<{ items: ChatMessage[]; remembered_from?: string | null }>(`${messagesKey}${query({ q: search || undefined, cursor: pageParam })}`, signal),
+    queryFn: ({ pageParam, signal }) => api.get<ChatPage>(`${messagesKey}${query({ q: search || undefined, cursor: pageParam })}`, signal),
     initialPageParam: '',
     getNextPageParam: (last) => last.nextCursor,
     // An answer started on another page or device keeps running on the server.
     refetchInterval: ({ state }) => (state.data?.pages[0]?.data.items.some((message) => message.status === 'running') ? 2000 : false),
   })
   const messages = useMemo(() => (history.data?.pages.flatMap((page) => page.data.items) ?? []).toReversed(), [history.data])
+
+  // Search results do not carry the allowance, so it always comes from the whole conversation.
+  const allowance = readAllowance(client.getQueryData<InfiniteData<Reply<ChatPage>>>([messagesKey, ''])?.pages[0]?.data.allowance)
+  const resetsAt = allowance?.resetsAt.getTime()
+  const [, setResets] = useState(0)
+  // Midnight gives a new allowance, also to a page that stays open.
+  useEffect(() => {
+    if (!resetsAt) return
+    const timer = setTimeout(() => setResets((count) => count + 1), resetsAt - Date.now())
+    return () => clearTimeout(timer)
+  }, [resetsAt])
 
   // Leaving the page only stops listening. The server finishes the answer.
   useEffect(() => () => stream.current?.abort(), [])
@@ -94,5 +106,5 @@ export function useChat(search: string) {
     if (live?.replyId) await api.post(`${messagesKey}/${live.replyId}/stop`)
   }
 
-  return { history, messages: live ? messages.filter((message) => message.id !== live.id && message.reply_to !== live.id) : messages, live, ask, clear, stop, rememberedFrom: history.data?.pages[0]?.data.remembered_from }
+  return { history, messages: live ? messages.filter((message) => message.id !== live.id && message.reply_to !== live.id) : messages, live, ask, clear, stop, allowance, rememberedFrom: history.data?.pages[0]?.data.remembered_from }
 }

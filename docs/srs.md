@@ -274,6 +274,7 @@ Danh sách công cụ, công thức và API nằm ở [ai-assistant-design.md](a
 | FR-AI-11 | Một đoạn chat duy nhất, chung cho điện thoại và web, tìm lại được. AI nhớ 10 lượt hỏi đáp gần nhất, có vạch "AI nhớ từ đây" ở lượt cũ nhất còn nhớ. | TroLy | Đổi |
 | FR-AI-12 | Xóa toàn bộ đoạn chat, có hỏi xác nhận, không hoàn tác được. Dữ liệu AI đã ghi vẫn còn. | TroLy, AIDang | Đổi |
 | FR-AI-13 | Hiện việc đang làm, cho dừng giữa chừng. Lưu được một phần thì nói rõ phần nào và cho thử lại. | AIDang | Đổi |
+| FR-AI-14 | Vòng tròn trên thanh tiêu đề cho biết hạn mức còn lại hôm nay. Bấm vào xem phần trăm và giờ đặt lại. Hết hạn mức thì ô nhập nói rõ khi nào dùng lại được. | AIHanMuc, AIHanMucIt, AIHanMucHet | Mới |
 
 ### 5.12. Trạng thái chung
 

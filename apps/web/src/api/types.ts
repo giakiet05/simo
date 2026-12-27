@@ -247,6 +247,19 @@ export interface ChatCard {
   status?: 'pending' | 'done' | 'cancelled' | 'failed' | 'undone'
 }
 
+export interface ChatAllowance {
+  /** Percent of today's allowance, 0 only when nothing is left. */
+  left_percent: number
+  resets_at: string
+}
+
+/** One page of the conversation. The last two are only on the first page and not in searches. */
+export interface ChatPage {
+  items: ChatMessage[]
+  remembered_from?: string | null
+  allowance?: ChatAllowance
+}
+
 export interface ChatMessage {
   id: string
   role: 'user' | 'assistant'

@@ -8,7 +8,7 @@ import { Button } from './controls.tsx'
 /** The title row of a page. */
 export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <header className="flex min-h-13 flex-wrap items-center justify-between gap-3">
+    <header className="relative flex min-h-13 flex-wrap items-center justify-between gap-3">
       <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
       <div className="flex flex-wrap items-center gap-3">{children}</div>
     </header>

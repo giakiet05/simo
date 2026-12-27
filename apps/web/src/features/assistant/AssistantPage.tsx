@@ -9,6 +9,7 @@ import { ask as askSure } from '../../ui/confirm.ts'
 import { Button, IconButton } from '../../ui/controls.tsx'
 import { Empty, Load, PageHeader } from '../../ui/layout.tsx'
 import { showToast } from '../../ui/toast.ts'
+import { AllowanceRing } from './AllowanceRing.tsx'
 import { CardView, type CardActions } from './cards.tsx'
 import { useChat, type LiveTurn } from './useChat.ts'
 import { useSpeech } from './useSpeech.ts'
@@ -22,12 +23,12 @@ const maxQuestion = 4000
 
 /** One continuous conversation with the assistant. */
 export function AssistantPage() {
-  const { t, language, dayTitle, timezone } = useLocale()
+  const { t, language, dayTitle, time, timezone } = useLocale()
   const { run } = useAction()
   const [searching, setSearching] = useState(false)
   const [search, setSearch] = useState('')
   const deferred = useDeferredValue(search.trim())
-  const { history, messages, live, ask, clear, stop, rememberedFrom } = useChat(searching ? deferred : '')
+  const { history, messages, live, ask, clear, stop, allowance, rememberedFrom } = useChat(searching ? deferred : '')
   const [text, setText] = useState('')
   const bottom = useRef<HTMLDivElement>(null)
   const running = live !== null && !live.ended
@@ -63,6 +64,7 @@ export function AssistantPage() {
       <PageHeader title={t('nav.assistant')}>
         {!off && (
           <>
+            {allowance && <AllowanceRing allowance={allowance} />}
             {searching ? (
               <label className="flex h-11 items-center gap-2 rounded-[18px] bg-card pl-4">
                 <Search aria-hidden="true" size={16} className="text-muted" />
@@ -102,7 +104,15 @@ export function AssistantPage() {
             )}
           </Load>
         )}
-        {!off && (
+        {!off && allowance?.left === 0 && !running && (
+          <div className="sticky bottom-0 bg-white pt-2 pb-4">
+            <p role="status" className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 rounded-3xl bg-card px-5 py-3">
+              <span className="font-medium">{t('ai.allowanceOut')}</span>
+              <span className="text-sm text-muted">{t('ai.allowanceBack', { time: time(allowance.resetsAt.getTime()) })}</span>
+            </p>
+          </div>
+        )}
+        {!off && (allowance?.left !== 0 || running) && (
           <div className="sticky bottom-0 bg-white pt-2 pb-4">
             {(messages.length > 0 || live) && (
               <div className="mb-2 flex gap-2 overflow-x-auto [scrollbar-width:none]">

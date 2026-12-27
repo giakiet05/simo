@@ -382,7 +382,7 @@ Danh sách công cụ và luật xác nhận: [ai-assistant-design.md](ai-assist
 
 | Lệnh | Đường dẫn | Việc | Yêu cầu |
 |---|---|---|---|
-| GET | `/ai/messages?cursor=&q=` | Lịch sử chat, tìm theo chữ | FR-AI-11 |
+| GET | `/ai/messages?cursor=&q=` | Lịch sử chat, tìm theo chữ, hạn mức còn lại | FR-AI-11, FR-AI-14 |
 | POST | `/ai/messages` | Gửi tin, trả lời dạng SSE | FR-AI-02, FR-AI-03, FR-AI-05, FR-AI-06, FR-AI-07, FR-AI-08, FR-AI-09, FR-AI-10 |
 | POST | `/ai/messages/{id}/stop` | Dừng lượt đang chạy, giữ những gì đã làm | FR-AI-13 |
 | POST | `/ai/actions/{id}/confirm` | Đồng ý thao tác đang chờ | FR-AI-04 |
@@ -408,6 +408,7 @@ Sự kiện trong stream:
 
 - `status` của thẻ thao tác: `pending`, `done`, `cancelled`, `failed`, `undone`. Danh sách loại thẻ: [ai-assistant-design.md](ai-assistant-design.md), mục 5.1.
 - Trang đầu của `GET /ai/messages` có thêm `remembered_from`: id câu hỏi cũ nhất sẽ gửi kèm câu tiếp theo, `null` khi AI còn nhớ hết. Tìm bằng `q` thì không có trường này.
+- Cùng trang đó có `allowance`: `left_percent` là phần trăm hạn mức còn lại hôm nay, bằng 0 thì gửi tin bị từ chối, và `resets_at` là lúc đặt lại, 0 giờ theo múi giờ của tài khoản. App không biết số token, nên đổi hạn mức không cần đổi app.
 - Dòng `: keep-alive` cứ 15 giây một lần, app bỏ qua.
 - Đứt kết nối không làm dừng lượt đang chạy. App tải lại `/ai/messages` để lấy kết quả. Muốn dừng thì gọi `/stop`.
 - Gửi lại cùng `id` không chạy lần hai, chỉ trả lại câu trả lời đã có.

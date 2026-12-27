@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:simo_mobile/core/data.dart';
 import 'package:simo_mobile/core/models.dart';
 import 'package:simo_mobile/core/session.dart';
+import 'package:simo_mobile/features/assistant/allowance.dart';
 import 'package:simo_mobile/features/assistant/assistant_page.dart';
 import 'package:simo_mobile/features/assistant/chat.dart';
 import 'package:simo_mobile/features/auth/login_page.dart';
@@ -524,6 +525,39 @@ void main() {
       expect(find.text('Câu một'), findsNothing);
       expect(find.text('Tôi có thể giúp gì cho bạn?'), findsOneWidget);
       expect(find.byTooltip('Xóa đoạn chat'), findsNothing);
+    });
+
+    testWidgets('shows what is left of the allowance and stops when nothing is', (tester) async {
+      final resetsAt = DateTime.now().toUtc().add(const Duration(hours: 5, minutes: 20)).toIso8601String();
+      Json chat(int left) => {
+        'items': <Object>[],
+        'allowance': {'left_percent': left, 'resets_at': resetsAt},
+      };
+      final server = FakeServer()..on('GET /ai/messages', chat(64));
+      await startApp(tester, server);
+      await _tapIcon(tester, 'Trợ lý AI');
+      await _tapIcon(tester, 'Hạn mức hôm nay, còn 64%');
+      expect(find.text('còn 64%'), findsOneWidget);
+      expect(find.text('sau 5 giờ 20 phút'), findsOneWidget);
+      await tester.tapAt(const Offset(20, 500));
+      await tester.pumpAndSettle();
+      expect(find.text('còn 64%'), findsNothing);
+      expect(find.byType(TextField), findsOneWidget);
+
+      await _tapIcon(tester, 'Quay lại');
+      server.on('GET /ai/messages', chat(0));
+      await _tapIcon(tester, 'Trợ lý AI');
+      expect(find.text('Hết hạn mức hôm nay'), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+    });
+
+    test('an allowance kept from an earlier day is full again', () {
+      final data = {'left_percent': 0, 'resets_at': '2026-12-27T17:00:00Z'};
+      expect(Allowance.of(data, now: DateTime.utc(2026, 12, 27, 16))!.isUsedUp, isTrue);
+      final later = Allowance.of(data, now: DateTime.utc(2026, 12, 29, 18))!;
+      expect(later.left, 100);
+      expect(later.resetsAt, DateTime.utc(2026, 12, 30, 17));
+      expect(Allowance.of(null), isNull);
     });
 
     testWidgets('an unsent question can be sent again with the same id', (tester) async {
