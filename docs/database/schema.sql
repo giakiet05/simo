@@ -318,6 +318,7 @@ CREATE TABLE ai_messages (
     role         TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
     reply_to     UUID,
     content      TEXT NOT NULL DEFAULT '',
+    has_image    BOOLEAN NOT NULL DEFAULT false,
     cards        JSONB NOT NULL DEFAULT '[]',
     tool_summary JSONB NOT NULL DEFAULT '[]',    -- compact tool results kept for follow-up questions
     status       TEXT NOT NULL DEFAULT 'done' CHECK (status IN ('running', 'done', 'cancelled', 'failed')),

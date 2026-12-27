@@ -66,6 +66,7 @@ func TestEveryToolWorks(t *testing.T) {
 		{"transaction_create", object{"items": []object{{"kind": "income", "amount": "15000000", "note": "Lương"}}}, "transactions_saved"},
 		{"transaction_update", object{"ids": []string{spent}, "amount": "55000", "category_id": nil}, "transaction_updated"},
 		{"transaction_delete", object{"ids": []string{spare}}, "confirm"},
+		{"receipt_create", object{"shop": "WinMart", "lines": []object{{"name": "Sữa tươi", "amount": "45000", "category_id": food}}}, "confirm"},
 		{"wallet_create", with(look, object{"name": "Ví phụ", "initial_balance": "1000"}), "wallet_saved"},
 		{"wallet_update", object{"id": bank, "name": "Techcombank"}, "wallet_saved"},
 		{"wallet_adjust", object{"wallet_id": bank, "actual_balance": "19000000"}, "confirm"},

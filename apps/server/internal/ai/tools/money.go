@@ -91,6 +91,7 @@ func (s Services) moneyTools() []*Tool {
 				"wallet_id": "", "category_id": "null removes the category.", "occurred_on": "YYYY-MM-DD",
 			}, s.updateTransactions), s.previewUpdate).writes(countIDs),
 		confirmed(define("transaction_delete", "Delete transactions, transfers among them too. The user confirms first.", fields{"ids!": ""}, s.deleteTransactions), s.previewDelete),
+		s.receiptTool(),
 
 		define("wallet_create", "Add a wallet.",
 			fields{"name!": "", "icon!": walletIcons, "color!": colorText, "initial_balance": moneyText, "is_default": "", "exclude_from_total": "Keep it out of total assets."},

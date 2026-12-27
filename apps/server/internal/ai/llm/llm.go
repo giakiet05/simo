@@ -18,6 +18,7 @@ const (
 type Message struct {
 	Role       string
 	Content    string
+	Image      []byte     // JPEG shown after Content, only on user messages
 	ToolCalls  []ToolCall // only on assistant messages
 	ToolCallID string     // only on tool messages
 	// Reusable marks the end of a beginning that later requests repeat word for word, so

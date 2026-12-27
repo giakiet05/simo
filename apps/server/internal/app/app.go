@@ -89,7 +89,9 @@ func NewWithModel(cfg config.Config, pool postgres.Pool, logger *slog.Logger, mo
 	}
 	// The cluster hides client addresses from its proxy, so only the CDN in front knows them.
 	router.TrustedPlatform = cfg.ClientIPHeader
-	router.Use(httpserver.Observe(logger), httpserver.Recover(logger), httpserver.Harden())
+	router.Use(httpserver.Observe(logger), httpserver.Recover(logger), httpserver.Harden(map[string]int64{
+		"POST /api/v1/ai/messages": 6 << 20,
+	}))
 	router.NoRoute(func(c *gin.Context) { httpserver.Fail(c, apperr.Missing("The page")) })
 	router.GET("/healthz", func(c *gin.Context) { c.Status(http.StatusOK) })
 	router.GET("/readyz", func(c *gin.Context) {

@@ -43,6 +43,9 @@ type Tool struct {
 
 	run     func(ctx context.Context, a actor.Actor, arguments json.RawMessage, trusted bool) (Result, error)
 	prepare func(context.Context, actor.Actor, json.RawMessage) (Prepared, error)
+	// revise replaces the content of a pending proposal with the user's edited version.
+	// It is nil for tools whose proposals cannot be edited.
+	revise  func(ctx context.Context, a actor.Actor, edited json.RawMessage) (Prepared, error)
 	touches func(json.RawMessage) int
 }
 
@@ -52,6 +55,10 @@ type Prepared struct {
 	Arguments json.RawMessage
 	// Preview shows what would happen.
 	Preview any
+	// Card is the card type to emit; empty defaults to "confirm".
+	Card string
+	// Replaces is the pending action id cancelled when this proposal is recorded.
+	Replaces *uuid.UUID
 }
 
 // Run executes the tool. Arguments come from the model, so they are checked strictly;
@@ -71,6 +78,17 @@ func (t *Tool) Prepare(ctx context.Context, a actor.Actor, arguments json.RawMes
 		return Prepared{Arguments: arguments, Preview: map[string]any{"arguments": arguments}}, nil
 	}
 	return t.prepare(ctx, a, arguments)
+}
+
+// CanRevise reports whether a pending proposal of this tool accepts user edits on confirm.
+func (t *Tool) CanRevise() bool { return t.revise != nil }
+
+// Revise validates and prepares a user-edited version of a pending proposal.
+func (t *Tool) Revise(ctx context.Context, a actor.Actor, edited json.RawMessage) (Prepared, error) {
+	if t.revise == nil {
+		return Prepared{}, malformed("This action cannot be edited.")
+	}
+	return t.revise(ctx, a, edited)
 }
 
 // Touches counts the existing records the call would modify.

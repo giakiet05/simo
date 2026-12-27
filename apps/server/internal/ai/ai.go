@@ -12,7 +12,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
-	"simo/server/internal/actor"
 	"simo/server/internal/ai/agent"
 	"simo/server/internal/ai/conversation"
 	"simo/server/internal/ai/llm"
@@ -56,8 +55,8 @@ func (m *Module) Register(streams, private gin.IRouter) {
 	private.GET("/ai/messages", m.list)
 	private.DELETE("/ai/messages", m.clear)
 	private.POST("/ai/messages/:id/stop", m.stop)
-	private.POST("/ai/actions/:id/confirm", m.decide(func(s *agent.Service) decision { return s.Confirm }))
-	private.POST("/ai/actions/:id/cancel", m.decide(func(s *agent.Service) decision { return s.Cancel }))
+	private.POST("/ai/actions/:id/confirm", m.confirm)
+	private.POST("/ai/actions/:id/cancel", m.cancel)
 }
 
 func (m *Module) requireEnabled(c *gin.Context) {
@@ -73,6 +72,7 @@ func (m *Module) send(c *gin.Context) {
 	var input struct {
 		ID      uuid.UUID `json:"id"`
 		Content string    `json:"content"`
+		Image   []byte    `json:"image"`
 	}
 	if !httpserver.Bind(c, &input) {
 		return
@@ -81,7 +81,7 @@ func (m *Module) send(c *gin.Context) {
 		httpserver.Fail(c, apperr.Invalid("id", "REQUIRED"))
 		return
 	}
-	turn, err := m.agent.Send(c.Request.Context(), httpserver.Actor(c), input.ID, input.Content)
+	turn, err := m.agent.Send(c.Request.Context(), httpserver.Actor(c), input.ID, input.Content, input.Image)
 	if err != nil {
 		httpserver.Fail(c, err)
 		return
@@ -165,23 +165,40 @@ func (m *Module) stop(c *gin.Context) {
 	httpserver.OK(c, gin.H{"id": id})
 }
 
-type decision = func(context.Context, actor.Actor, uuid.UUID) (agent.Outcome, error)
-
-// decide serves confirm and cancel. The agent is looked up per request because it is
-// nil when the module is off.
-func (m *Module) decide(pick func(*agent.Service) decision) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		id, ok := httpserver.ID(c)
-		if !ok {
-			return
-		}
-		outcome, err := pick(m.agent)(c.Request.Context(), httpserver.Actor(c), id)
-		if err != nil {
-			httpserver.Fail(c, err)
-			return
-		}
-		httpserver.Changed(c, outcome, outcome.UndoID)
+// confirm runs a pending action, optionally with edited receipt arguments.
+func (m *Module) confirm(c *gin.Context) {
+	id, ok := httpserver.ID(c)
+	if !ok {
+		return
 	}
+	var input struct {
+		Arguments json.RawMessage `json:"arguments"`
+	}
+	if c.Request.ContentLength != 0 {
+		if !httpserver.Bind(c, &input) {
+			return
+		}
+	}
+	outcome, err := m.agent.Confirm(c.Request.Context(), httpserver.Actor(c), id, input.Arguments)
+	if err != nil {
+		httpserver.Fail(c, err)
+		return
+	}
+	httpserver.Changed(c, outcome, outcome.UndoID)
+}
+
+// cancel drops a pending action.
+func (m *Module) cancel(c *gin.Context) {
+	id, ok := httpserver.ID(c)
+	if !ok {
+		return
+	}
+	outcome, err := m.agent.Cancel(c.Request.Context(), httpserver.Actor(c), id)
+	if err != nil {
+		httpserver.Fail(c, err)
+		return
+	}
+	httpserver.Changed(c, outcome, outcome.UndoID)
 }
 
 // clear deletes the whole chat.
