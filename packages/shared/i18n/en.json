@@ -436,7 +436,6 @@
   "receipt.send": "Send a receipt photo",
   "receipt.take": "Take photo",
   "receipt.pick": "Choose photo",
-  "receipt.privacy": "The photo is sent to OpenAI to be read. Simo does not keep it.",
   "receipt.remove": "Remove photo",
   "receipt.photo": "Receipt photo",
   "receipt.reading": "Reading the receipt",

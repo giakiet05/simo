@@ -157,7 +157,6 @@ export function AssistantPage() {
                     <X aria-hidden="true" size={14} />
                   </button>
                 </div>
-                <p className="text-xs text-muted">{t('receipt.privacy')}</p>
               </div>
             )}
             <input ref={fileInput} type="file" accept="image/*" className="hidden" onChange={(event) => void pickFile(event)} />

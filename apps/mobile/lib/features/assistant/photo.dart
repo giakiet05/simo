@@ -8,7 +8,6 @@ import '../../core/data.dart';
 import '../../ui/controls.dart';
 import '../../ui/line_icon.dart';
 import '../../ui/sheet.dart';
-import '../../ui/theme.dart';
 
 /// Source from which the user selects a receipt photo.
 enum PhotoSource {
@@ -76,8 +75,6 @@ Future<Uint8List?> askPhotoSource(BuildContext context, WidgetRef ref) async {
           height: 50,
           onPressed: () => Navigator.pop(context, PhotoSource.gallery),
         ),
-        const SizedBox(height: 12),
-        Text(l.t('receipt.privacy'), style: Styles.small, textAlign: TextAlign.center),
       ],
     ),
   );

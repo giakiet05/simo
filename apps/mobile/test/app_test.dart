@@ -163,11 +163,11 @@ void main() {
     server.offline = true;
     container.read(revisionProvider.notifier).bump();
     await tester.pumpAndSettle();
-    expect(find.text('Mất mạng'), findsOneWidget);
+    expect(find.text('Mất kết nối'), findsOneWidget);
     expect(find.text('500,000đ'), findsOneWidget);
     server.offline = false;
     await _tap(tester, 'Thử lại');
-    expect(find.text('Mất mạng'), findsNothing);
+    expect(find.text('Mất kết nối'), findsNothing);
   });
 
   testWidgets('an expired session returns to the sign-in screen and removes the data', (tester) async {

@@ -302,8 +302,6 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
                       ),
                     ],
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(child: Text(l.t('receipt.privacy'), style: Styles.small)),
                 ],
               ),
             ),
