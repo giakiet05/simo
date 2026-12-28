@@ -124,7 +124,7 @@ function WalletPanel({ wallet, canTransfer, onOpen }: { wallet: Wallet; canTrans
       <Load query={{ ...history, data: history.data?.pages.flatMap((page) => page.data.items) }} heights={[240]}>
         {(items) =>
           items.length === 0 ? <Empty text={t('common.empty')} /> : (
-            <>
+            <div className="lg:max-h-[calc(100dvh-24rem)] lg:min-h-60 lg:overflow-y-auto lg:pr-2">
               {items.map((item) => (
                 <Row
                   key={`${item.source}${item.source_id}`}
@@ -136,7 +136,7 @@ function WalletPanel({ wallet, canTransfer, onOpen }: { wallet: Wallet; canTrans
                 />
               ))}
               <LoadMore query={history} />
-            </>
+            </div>
           )
         }
       </Load>
