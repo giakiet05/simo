@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 export function Columns({ list, detail }: { list: ReactNode; detail: ReactNode }) {
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
-      <div className="flex min-w-0 flex-col gap-4">{list}</div>
+      <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto lg:pr-1">{list}</div>
       <div className="min-w-0">{detail}</div>
     </div>
   )

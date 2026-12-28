@@ -1,7 +1,7 @@
 name: simo_mobile
 description: Simo, a personal money tracker.
 publish_to: 'none'
-version: 0.1.4+10
+version: 0.1.5+11
 
 environment:
   sdk: ^3.13.0
