@@ -170,7 +170,7 @@ function CategoryHistory({ filter }: { filter: TransactionFilter }) {
     <>
       <h3 className="mt-5 mb-1 font-semibold">{t('common.history')}</h3>
       <Load query={{ ...history, data: history.data?.pages.flatMap((page) => page.data.items) }} heights={[240]}>
-        {(items) => (items.length === 0 ? <Empty text={t('tx.none')} /> : <><TransactionRows items={items} /><LoadMore query={history} /></>)}
+        {(items) => (items.length === 0 ? <Empty text={t('tx.none')} /> : <div className="lg:max-h-[calc(100dvh-22rem)] lg:min-h-60 lg:overflow-y-auto lg:pr-2"><TransactionRows items={items} /><LoadMore query={history} /></div>)}
       </Load>
     </>
   )
