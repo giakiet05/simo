@@ -191,15 +191,19 @@ class _LogoPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final arrow = svgPath('M59.90 18.96A39 39 0 0 1 81.28 40.68L82.78 17.83Z');
-    final yellow = onBrand ? Palette.yellow : const Color(0xFFF5A800);
+    final gold = onBrand ? Palette.yellow : const Color(0xFFF5A800);
+    final face = onBrand ? Colors.white : Palette.brand;
+    final mark = onBrand ? Palette.brand : Colors.white;
+    final arrow = svgPath('M66.1 33.4L54.8 31.2L59.4 42.8Z');
     canvas
-      ..scale(size.width / 72.8)
-      ..translate(-12, -15.5)
-      ..drawCircle(const Offset(45, 55), 33, Paint()..color = onBrand ? Colors.white : Palette.brand)
-      ..drawPath(svgPath('M31.32 76.42L58.97 64.80L31.03 45.20L68.97 29.26'), strokePaint(onBrand ? Palette.brand : Colors.white, 9.6))
-      ..drawPath(arrow, Paint()..color = yellow)
-      ..drawPath(arrow, strokePaint(yellow, 4));
+      ..scale(size.width / 77)
+      ..translate(-11.5, -11.5)
+      ..drawCircle(const Offset(50, 50), 38.5, Paint()..color = gold)
+      ..drawCircle(const Offset(50, 50), 33.5, Paint()..color = face)
+      ..drawCircle(const Offset(50, 50), 30.2, strokePaint(gold.withValues(alpha: 0.75), 1.8))
+      ..drawPath(svgPath('M36.2 66.1L59.2 56.9L37.1 44.9L58.7 36.4'), strokePaint(mark, 7.5))
+      ..drawPath(arrow, Paint()..color = mark)
+      ..drawPath(arrow, strokePaint(mark, 2.4));
   }
 
   @override
