@@ -71,6 +71,7 @@ interface SegmentedProps<T extends string> {
 
 /** A row of exclusive choices. */
 export function Segmented<T extends string>({ label, options, value, onChange, className = 'bg-card' }: SegmentedProps<T>) {
+  const crowded = options.length >= 4
   return (
     <div role="group" aria-label={label} className={`flex rounded-2xl p-0.5 ${className}`}>
       {options.map((option) => {
@@ -81,7 +82,7 @@ export function Segmented<T extends string>({ label, options, value, onChange, c
             type="button"
             aria-pressed={selected}
             onClick={() => onChange(option.value)}
-            className={`min-h-11 flex-1 rounded-[14px] px-3 text-sm whitespace-nowrap transition-colors ${selected ? 'bg-brand font-semibold text-white' : 'font-medium hover:bg-soft'}`}
+            className={`min-h-11 flex-1 rounded-[14px] px-2 py-1.5 text-center leading-tight transition-colors ${crowded ? 'text-[13px] sm:text-sm' : 'text-sm'} ${selected ? 'bg-brand font-semibold text-white' : 'font-medium hover:bg-soft'}`}
           >
             {option.label}
           </button>

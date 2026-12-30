@@ -161,45 +161,51 @@ class Segmented<T> extends StatelessWidget {
   final bool onHeader;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: EdgeInsets.all(onHeader ? 4 : 2),
-    decoration: BoxDecoration(color: onHeader ? Palette.deep : Palette.card, borderRadius: BorderRadius.circular(onHeader ? 20 : 18)),
-    child: Row(
-      children: [
-        for (final (option, label) in options)
-          Expanded(
-            child: Semantics(
-              button: true,
-              selected: option == value,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => onChanged(option),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 160),
-                  constraints: const BoxConstraints(minHeight: 44),
-                  alignment: Alignment.center,
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  decoration: BoxDecoration(
-                    color: option == value ? (onHeader ? Colors.white : Palette.brand) : Colors.transparent,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: option == value ? FontWeight.w600 : FontWeight.w500,
-                      color: onHeader == (option == value) ? (onHeader ? Palette.brand : Palette.ink) : Colors.white,
+  Widget build(BuildContext context) {
+    final crowded = options.length >= 4;
+    return Container(
+      padding: EdgeInsets.all(onHeader ? (crowded ? 3 : 4) : 2),
+      decoration: BoxDecoration(color: onHeader ? Palette.deep : Palette.card, borderRadius: BorderRadius.circular(onHeader ? 20 : 18)),
+      child: Row(
+        children: [
+          for (final (option, label) in options)
+            Expanded(
+              child: Semantics(
+                button: true,
+                selected: option == value,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onChanged(option),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    constraints: const BoxConstraints(minHeight: 44),
+                    alignment: Alignment.center,
+                    padding: EdgeInsets.symmetric(horizontal: crowded ? 3 : 6, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: option == value ? (onHeader ? Colors.white : Palette.brand) : Colors.transparent,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Text(
+                      label,
+                      maxLines: 2,
+                      textAlign: TextAlign.center,
+                      softWrap: true,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: crowded ? 12 : 13.5,
+                        height: 1.15,
+                        fontWeight: option == value ? FontWeight.w600 : FontWeight.w500,
+                        color: onHeader == (option == value) ? (onHeader ? Palette.brand : Palette.ink) : Colors.white,
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
 
 /// A rounded choice that can be on or off, used in grids.

@@ -236,6 +236,7 @@ class MovementRow extends ConsumerWidget {
     final name = {'name': item.title ?? ''};
     return switch (item.source) {
       'income' || 'expense' => item.note.isNotEmpty ? item.note : item.title ?? l.t('common.uncategorized'),
+      'refund' => item.note.isNotEmpty ? item.note : '${l.t('common.refund')} · ${item.title ?? l.t('common.uncategorized')}',
       'transfer_out' => l.t('move.transferOut', name),
       'transfer_in' => l.t('move.transferIn', name),
       'adjustment' => l.t(item.delta.startsWith('-') ? 'move.adjustDown' : 'move.adjustUp'),
@@ -245,7 +246,9 @@ class MovementRow extends ConsumerWidget {
   }
 
   String _detail(L10n l) {
-    if (item.source == 'income' || item.source == 'expense') return item.title ?? l.t('common.uncategorized');
+    if (item.source == 'income' || item.source == 'expense' || item.source == 'refund') {
+      return item.title ?? l.t('common.uncategorized');
+    }
     if (item.note.isNotEmpty) return item.note;
     return l.t(switch (item.source.split('_').first) {
       'transfer' => 'common.transfer',
@@ -255,7 +258,7 @@ class MovementRow extends ConsumerWidget {
   }
 
   Widget get _icon => switch (item.source.split('_').first) {
-    'income' || 'expense' => Tile(item.categoryIcon, color: item.categoryColor),
+    'income' || 'expense' || 'refund' => Tile(item.categoryIcon, color: item.categoryColor),
     'debt' => const Tile('money', color: '#5F6C78'),
     'transfer' => const Tile('transfer'),
     _ => const Tile('wallet', color: '#0B6F67'),
@@ -265,7 +268,7 @@ class MovementRow extends ConsumerWidget {
     if (item.source.startsWith('debt')) return openPage<void>(context, const DebtsPage());
     final kind = switch (item.source) {
       'adjustment' => 'wallet-adjustments',
-      'income' || 'expense' => 'transactions',
+      'income' || 'expense' || 'refund' => 'transactions',
       _ => 'transfers',
     };
     final reply = await ref.read(changesProvider).load('/$kind/${item.sourceId}');
@@ -281,8 +284,8 @@ class MovementRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = ref.watch(l10nProvider);
-    // Only income and spending have a sign and a color; the title says where other money went.
-    final counts = item.source == 'income' || item.source == 'expense';
+    // Only income, spending and refunds have a sign and a color; the title says where other money went.
+    final counts = item.source == 'income' || item.source == 'expense' || item.source == 'refund';
     return ListRow(
       leading: _icon,
       title: _title(l),
