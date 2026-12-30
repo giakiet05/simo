@@ -37,6 +37,18 @@ android {
         manifestPlaceholders["appLabel"] = "Simo"
     }
 
+    flavorDimensions += "distribution"
+    productFlavors {
+        // Sideloaded APK with in-app update support (REQUEST_INSTALL_PACKAGES lives only in src/direct).
+        create("direct") {
+            dimension = "distribution"
+        }
+        // Clean build for Google Play Store without install-packages permission.
+        create("play") {
+            dimension = "distribution"
+        }
+    }
+
     signingConfigs {
         if (keyProperties.isNotEmpty()) {
             create("release") {
