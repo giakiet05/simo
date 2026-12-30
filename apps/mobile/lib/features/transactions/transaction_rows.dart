@@ -20,9 +20,10 @@ String transactionTitle(Transaction item, L10n l) {
   return item.isRefund ? '${l.t('common.refund')} · $category' : category;
 }
 
-/// Income and refunds are green, expenses are red. Money that only moves has no color.
+/// Income is green, expenses are red, refunds are blue. Money that only moves has no color.
 Color? kindColor(String kind) => switch (kind) {
-  'income' || 'refund' => Palette.income,
+  'income' => Palette.income,
+  'refund' => Palette.refund,
   'expense' => Palette.expense,
   _ => null,
 };

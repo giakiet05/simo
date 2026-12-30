@@ -56,7 +56,7 @@ export function TransactionRows({ items, dates = true, wallets = true }: { items
             icon={<Tile icon={icon} color={color} />}
             title={title}
             long
-            detail={<>{dates && <span>{locale.relative(item.occurred_on)}</span>}{refundTag && <span className="rounded bg-soft px-1.5 py-0.5 text-[11px] font-medium text-brand">{refundTag}</span>}{wallets && <WalletNames item={item} />}</>}
+            detail={<>{dates && <span>{locale.relative(item.occurred_on)}</span>}{refundTag && <span className="rounded bg-refund-soft px-1.5 py-0.5 text-[11px] font-medium text-refund-ink">{refundTag}</span>}{wallets && <WalletNames item={item} />}</>}
             amount={amount}
             amountClass={amountClass}
             onClick={() => setEditing(item)}

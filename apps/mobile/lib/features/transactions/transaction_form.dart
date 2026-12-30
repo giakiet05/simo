@@ -188,7 +188,7 @@ class _AddTransactionPageState extends FormState<AddTransactionPage> with Transf
                   }),
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 2),
             ],
           ),
         ),
