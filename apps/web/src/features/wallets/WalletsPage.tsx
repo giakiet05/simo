@@ -145,15 +145,15 @@ function WalletPanel({ wallet, canTransfer, onOpen }: { wallet: Wallet; canTrans
   )
 }
 
-/** Only income and spending have a sign and a color; the title says where other money went. */
+/** Only income, spending and refunds have a sign and a color; the title says where other money went. */
 function movementAmount({ source, delta }: Movement, { money, signed }: Locale) {
-  if (source === 'income' || source === 'expense') return { amount: signed(delta), amountClass: kindClass(source) }
+  if (source === 'income' || source === 'expense' || source === 'refund') return { amount: signed(delta), amountClass: kindClass(source) }
   return { amount: money(Math.abs(Number(delta))) }
 }
 
 /** Picks an icon for a line of wallet history. */
 function movementLook(item: Movement) {
-  if (item.source === 'income' || item.source === 'expense') return { icon: item.category_icon, color: item.category_color }
+  if (item.source === 'income' || item.source === 'expense' || item.source === 'refund') return { icon: item.category_icon, color: item.category_color }
   if (item.source.startsWith('transfer')) return { icon: 'transfer', color: null }
   if (item.source.startsWith('debt')) return { icon: 'money', color: '#5F6C78' }
   return { icon: 'wallet', color: '#0B6F67' }

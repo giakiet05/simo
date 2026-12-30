@@ -33,9 +33,9 @@ export function personColor(name: string): string {
   return people[sum % people.length] ?? '#5F6C78'
 }
 
-/** Class of an amount: income and refunds are green, expenses are red, money that only moves has no color. */
+/** Class of an amount: income is green, refunds are blue, expenses are red, money that only moves has no color. */
 export function kindClass(kind: string): string {
-  return kind === 'income' || kind === 'refund' ? 'text-income' : kind === 'expense' ? 'text-expense' : ''
+  return kind === 'income' ? 'text-income' : kind === 'refund' ? 'text-refund' : kind === 'expense' ? 'text-expense' : ''
 }
 
 /** Class of an amount with a direction: green for money coming in or owed to the user, red for the opposite. */

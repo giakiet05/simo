@@ -26,11 +26,14 @@
   --color-error: #c4281c;
   --color-expense: #d9363e;
   --color-income: #188838;
+  --color-refund: #2563eb;
   /* Amounts on a tinted background. */
   --color-loss-ink: #c2262f;
   --color-gain-ink: #0e772c;
+  --color-refund-ink: #1d4ed8;
   --color-loss-soft: #fbe8e9;
   --color-gain-soft: #e3f2e7;
+  --color-refund-soft: #e8f0fe;
   --color-year: #daeae7;
   --color-month: #edf5f4;
   --color-bar: #a6cbc6;

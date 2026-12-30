@@ -10,7 +10,7 @@ abstract final class Config {
   static const devLogin = bool.fromEnvironment('DEV_LOGIN');
 
   /// Version shown in the app. Keep in step with pubspec.yaml; a test compares them.
-  static const version = '0.1.7';
+  static const version = '0.1.8';
 
   /// Enables in-app APK updates on the direct (sideload) flavor. Always false on Play Store builds.
   static const selfUpdate = bool.fromEnvironment('SELF_UPDATE');

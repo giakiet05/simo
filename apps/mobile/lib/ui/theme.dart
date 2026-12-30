@@ -18,6 +18,7 @@ abstract final class Palette {
   static const over = Color(0xFFD0430F);
   static const expense = Color(0xFFD9363E);
   static const income = Color(0xFF188838);
+  static const refund = Color(0xFF2563EB);
 
   /// Money colors that stay readable on a tinted background.
   static const lossInk = Color(0xFFC2262F);
