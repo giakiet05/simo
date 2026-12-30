@@ -39,8 +39,10 @@ export function WalletNames({ item, size = 14 }: { item: Transaction; size?: num
   )
 }
 
+const hiddenAmount = '••••••'
+
 /** A short list of transactions; clicking one opens it for editing. */
-export function TransactionRows({ items, dates = true, wallets = true }: { items: Transaction[]; dates?: boolean; wallets?: boolean }) {
+export function TransactionRows({ items, dates = true, wallets = true, hidden = false }: { items: Transaction[]; dates?: boolean; wallets?: boolean; hidden?: boolean }) {
   const locale = useLocale()
   const [editing, setEditing] = useState<Transaction | null>(null)
   return (
@@ -57,8 +59,8 @@ export function TransactionRows({ items, dates = true, wallets = true }: { items
             title={title}
             long
             detail={<>{dates && <span>{locale.relative(item.occurred_on)}</span>}{refundTag && <span className="rounded bg-refund-soft px-1.5 py-0.5 text-[11px] font-medium text-refund-ink">{refundTag}</span>}{wallets && <WalletNames item={item} />}</>}
-            amount={amount}
-            amountClass={amountClass}
+            amount={hidden ? hiddenAmount : amount}
+            amountClass={hidden ? '' : amountClass}
             onClick={() => setEditing(item)}
           />
         )

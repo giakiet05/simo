@@ -27,7 +27,7 @@ CategoryBar barOf(CategoryTotal item) => (
 /// Spending by category. The largest one fills the width; a limit shows how much of it is used.
 class CategoryBars extends ConsumerWidget {
   /// Creates the bars. [below] adds something under one line.
-  const CategoryBars(this.items, {this.onPick, this.below, super.key});
+  const CategoryBars(this.items, {this.onPick, this.below, this.hidden = false, super.key});
 
   /// The lines.
   final List<CategoryBar> items;
@@ -38,6 +38,11 @@ class CategoryBars extends ConsumerWidget {
   /// Content under a line, or null.
   final Widget? Function(CategoryBar item)? below;
 
+  /// Whether money amounts are masked. Bars and limit percentages remain visible.
+  final bool hidden;
+
+  static const _hiddenAmount = '••••••';
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = ref.watch(l10nProvider);
@@ -47,6 +52,7 @@ class CategoryBars extends ConsumerWidget {
 
   Widget _line(CategoryBar item, double scale, L10n l) {
     final id = item.id;
+    final amountText = hidden ? _hiddenAmount : l.money(item.total);
     return MergeSemantics(
       child: InkWell(
         onTap: id == null || onPick == null ? null : () => onPick!(id),
@@ -68,7 +74,7 @@ class CategoryBars extends ConsumerWidget {
                           child: Text(item.name ?? l.t('common.uncategorized'), maxLines: 1, overflow: TextOverflow.ellipsis, style: Styles.body),
                         ),
                         const SizedBox(width: 8),
-                        Text(l.money(item.total), style: Styles.amount(l.money(item.total), Styles.body)),
+                        Text(amountText, style: hidden ? Styles.body : Styles.amount(amountText, Styles.body)),
                       ],
                     ),
                     const SizedBox(height: 5),
@@ -85,7 +91,7 @@ class CategoryBars extends ConsumerWidget {
                               ),
                       ),
                     ),
-                    if (item.limit case final limit?) ...[const SizedBox(height: 5), LimitUse(total: item.total, limit: limit)],
+                    if (item.limit case final limit?) ...[const SizedBox(height: 5), LimitUse(total: item.total, limit: limit, hidden: hidden)],
                     ?below?.call(item),
                   ],
                 ),
