@@ -3,12 +3,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/changes.dart';
+import '../../core/config.dart';
 import '../../core/data.dart';
 import '../../core/days.dart';
 import '../../core/ids.dart';
 import '../../core/l10n.dart';
 import '../../core/models.dart';
 import '../../core/session.dart';
+import '../../core/update.dart';
 import '../../ui/charts.dart';
 import '../../ui/controls.dart';
 import '../../ui/glyph.dart';
@@ -112,12 +114,99 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
       leave: Leave.none,
       floating: const AddButton(),
       children: [
+        if (Config.selfUpdate) const _UpdateBanner(),
         Load(
           overview,
           heights: const [96, 340, 190],
           builder: (data) => starting ? _FirstSteps(steps) : _Content(data, hidden: hidden, month: month),
         ),
       ],
+    );
+  }
+}
+
+/// Compact banner shown on the overview when a newer direct-flavor APK is available.
+class _UpdateBanner extends ConsumerWidget {
+  const _UpdateBanner();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = ref.watch(l10nProvider);
+    final update = ref.watch(updateProvider);
+    if (update.dismissed || update.info == null) return const SizedBox.shrink();
+    final show = update.phase == UpdatePhase.available ||
+        update.phase == UpdatePhase.downloading ||
+        update.phase == UpdatePhase.permissionNeeded ||
+        update.phase == UpdatePhase.error;
+    if (!show) return const SizedBox.shrink();
+
+    final controller = ref.read(updateProvider.notifier);
+    final percent = (update.progress * 100).round();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: Palette.soft,
+        borderRadius: BorderRadius.circular(20),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const Line(LineIcon.download, size: 20, color: Palette.brand),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          update.phase == UpdatePhase.downloading
+                              ? l.t('update.downloading', {'percent': percent})
+                              : l.t('update.available', {'version': update.info!.version}),
+                          style: Styles.strong,
+                        ),
+                        if (update.phase == UpdatePhase.permissionNeeded)
+                          Text(l.t('update.permission'), style: Styles.small)
+                        else if (update.phase == UpdatePhase.error)
+                          Text(l.t('update.failed'), style: Styles.small.copyWith(color: Palette.expense)),
+                      ],
+                    ),
+                  ),
+                  if (update.phase != UpdatePhase.downloading) ...[
+                    TextButton(
+                      onPressed: controller.install,
+                      style: TextButton.styleFrom(
+                        backgroundColor: Palette.brand,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      child: Text(l.t('update.button'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                    ),
+                    IconButton(
+                      icon: const Line(LineIcon.x, size: 16, color: Palette.muted),
+                      tooltip: l.t('common.close'),
+                      onPressed: controller.dismiss,
+                    ),
+                  ],
+                ],
+              ),
+              if (update.phase == UpdatePhase.downloading) ...[
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: update.progress > 0 ? update.progress : null,
+                    color: Palette.brand,
+                    backgroundColor: Colors.white,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

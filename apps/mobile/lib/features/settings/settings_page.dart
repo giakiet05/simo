@@ -5,6 +5,7 @@ import '../../core/changes.dart';
 import '../../core/config.dart';
 import '../../core/data.dart';
 import '../../core/session.dart';
+import '../../core/update.dart';
 import '../../ui/controls.dart';
 import '../../ui/glyph.dart';
 import '../../ui/layout.dart';
@@ -173,6 +174,57 @@ class AboutPage extends ConsumerWidget {
         Text(l.t('app.tagline'), textAlign: TextAlign.center, style: Styles.label),
         const SizedBox(height: 28),
         Text(l.t('settings.versionIs', {'version': Config.version}), textAlign: TextAlign.center, style: Styles.section),
+        if (Config.selfUpdate) ...[const SizedBox(height: 24), const _AboutUpdateCard()],
+      ],
+    );
+  }
+}
+
+/// Update status and action button shown on the About screen for direct builds.
+class _AboutUpdateCard extends ConsumerWidget {
+  const _AboutUpdateCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = ref.watch(l10nProvider);
+    final update = ref.watch(updateProvider);
+    final controller = ref.read(updateProvider.notifier);
+    final percent = (update.progress * 100).round();
+    final hasUpdate = update.info != null &&
+        (update.phase == UpdatePhase.available || update.phase == UpdatePhase.downloading || update.phase == UpdatePhase.permissionNeeded);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (update.phase == UpdatePhase.downloading) ...[
+          LinearProgressIndicator(value: update.progress > 0 ? update.progress : null, color: Palette.brand, backgroundColor: Palette.soft),
+          const SizedBox(height: 10),
+          Text(l.t('update.downloading', {'percent': percent}), textAlign: TextAlign.center, style: Styles.small),
+        ] else if (hasUpdate) ...[
+          Text(l.t('update.available', {'version': update.info!.version}), textAlign: TextAlign.center, style: Styles.strong),
+          if (update.phase == UpdatePhase.permissionNeeded) ...[
+            const SizedBox(height: 6),
+            Text(l.t('update.permission'), textAlign: TextAlign.center, style: Styles.small),
+          ],
+          const SizedBox(height: 12),
+          MainButton(l.t('update.button'), icon: LineIcon.download, onPressed: controller.install),
+        ] else ...[
+          if (update.phase == UpdatePhase.upToDate)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(l.t('update.upToDate'), textAlign: TextAlign.center, style: Styles.small),
+            )
+          else if (update.phase == UpdatePhase.error)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(l.t('update.failed'), textAlign: TextAlign.center, style: Styles.small.copyWith(color: Palette.expense)),
+            ),
+          MainButton(
+            l.t(update.phase == UpdatePhase.checking ? 'update.checking' : 'update.check'),
+            kind: ButtonKind.soft,
+            onPressed: update.phase == UpdatePhase.checking ? null : () => controller.check(manual: true),
+          ),
+        ],
       ],
     );
   }
