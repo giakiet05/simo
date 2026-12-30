@@ -8,6 +8,7 @@ import 'package:simo_mobile/core/ids.dart';
 import 'package:simo_mobile/core/limit.dart';
 import 'package:simo_mobile/core/schedule.dart';
 import 'package:simo_mobile/core/sse.dart';
+import 'package:simo_mobile/core/update.dart';
 import 'package:simo_mobile/features/transactions/filter.dart';
 import 'package:simo_mobile/ui/charts.dart';
 import 'package:simo_mobile/ui/glyph.dart';
@@ -219,5 +220,27 @@ void main() {
 
   test('the version matches the package', () {
     expect(File('pubspec.yaml').readAsStringSync(), contains('version: ${Config.version}+'));
+  });
+
+  group('in-app update helpers', () {
+    test('compares semantic versions with or without leading v', () {
+      expect(isNewerVersion('0.1.7', '0.1.6'), isTrue);
+      expect(isNewerVersion('v0.1.10', '0.1.9'), isTrue);
+      expect(isNewerVersion('v0.2.0', '0.1.99'), isTrue);
+      expect(isNewerVersion('0.1.6', '0.1.6'), isFalse);
+      expect(isNewerVersion('v0.1.5', '0.1.6'), isFalse);
+    });
+
+    test('picks the APK matching the device ABI with arm64 fallback', () {
+      final assets = [
+        {'name': 'app-armeabi-v7a-direct-release.apk', 'browser_download_url': 'https://example.test/v7a.apk'},
+        {'name': 'app-arm64-v8a-direct-release.apk', 'browser_download_url': 'https://example.test/arm64.apk'},
+        {'name': 'checksums.txt', 'browser_download_url': 'https://example.test/checksums.txt'},
+      ];
+      expect(pickApkUrl(assets, 'arm64-v8a'), 'https://example.test/arm64.apk');
+      expect(pickApkUrl(assets, 'armeabi-v7a'), 'https://example.test/v7a.apk');
+      expect(pickApkUrl(assets, 'x86_64'), 'https://example.test/arm64.apk');
+      expect(pickApkUrl([], 'arm64-v8a'), isNull);
+    });
   });
 }
