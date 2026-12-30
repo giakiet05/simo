@@ -54,7 +54,7 @@ export function createLocale(language: Language, currency: string, timezone: str
   const signed = (amount: string | number): string => (Number(amount) > 0 ? '+' : '') + money(amount)
 
   /** Formats an income with a plus sign or an expense with a minus sign. */
-  const flow = (kind: string, amount: string | number): string => signed(kind === 'income' ? Number(amount) : -Number(amount))
+  const flow = (kind: string, amount: string | number): string => signed(kind === 'income' || kind === 'refund' ? Number(amount) : -Number(amount))
 
   /** Formats amounts briefly in one shared unit, for example ["4.55", "7 tr"]. */
   const inUnit = (values: number[]): string[] => {
@@ -77,7 +77,7 @@ export function createLocale(language: Language, currency: string, timezone: str
 
   /** Formats an income or an expense for a tight place. */
   const shortFlow = (kind: string, amount: string | number): string => {
-    const value = kind === 'income' ? Number(amount) : -Number(amount)
+    const value = kind === 'income' || kind === 'refund' ? Number(amount) : -Number(amount)
     return (value > 0 ? '+' : '') + short(value)
   }
 

@@ -36,6 +36,7 @@ type Rule struct {
 	WalletName    *string       `json:"wallet_name"`
 	Schedule                    // frequency, every, weekdays, month_day
 	NextRunOn     calendar.Date `json:"next_run_on"`
+	RunTime       string        `json:"run_time"`
 	IsActive      bool          `json:"is_active"`
 }
 
@@ -56,6 +57,7 @@ type New struct {
 	CategoryID *uuid.UUID     `json:"category_id"`
 	WalletID   *uuid.UUID     `json:"wallet_id"`
 	StartOn    *calendar.Date `json:"start_on"`
+	RunTime    string         `json:"run_time"`
 	Schedule
 }
 
@@ -71,6 +73,7 @@ type Patch struct {
 	Weekdays   opt.Field[[]int16]       `json:"weekdays"`
 	MonthDay   opt.Field[int16]         `json:"month_day"`
 	StartOn    opt.Field[calendar.Date] `json:"start_on"`
+	RunTime    opt.Field[string]        `json:"run_time"`
 	IsActive   opt.Field[bool]          `json:"is_active"`
 }
 
@@ -100,7 +103,7 @@ func NewService(pool postgres.Pool, changes *undo.Manager, publisher events.Publ
 
 const selectSQL = `SELECT r.id, r.kind, r.name, r.amount, r.category_id, c.name AS category_name, c.icon AS category_icon,
 	c.color AS category_color, r.wallet_id, w.name AS wallet_name, r.frequency, r.every, r.weekdays, r.month_day,
-	r.next_run_on, r.is_active
+	r.next_run_on, r.run_time, r.is_active
 	FROM recurring_rules r LEFT JOIN categories c ON c.id = r.category_id LEFT JOIN wallets w ON w.id = r.wallet_id
 	WHERE r.user_id = $1`
 
@@ -150,6 +153,7 @@ func validate(ctx context.Context, u *undo.Unit, rule *Rule) error {
 	check.Require(rule.Kind == category.Income || rule.Kind == category.Expense, "kind", "INVALID")
 	check.Text(rule.Name, "name", true, 100)
 	check.Require(rule.Amount > 0 && rule.Amount <= money.Max, "amount", "OUT_OF_RANGE")
+	check.Require(ValidRunTime(rule.RunTime), "run_time", "INVALID")
 	rule.Schedule.check(&check)
 	if err := check.Err(); err != nil {
 		return err
@@ -184,10 +188,14 @@ func (s *Service) Create(ctx context.Context, a actor.Actor, input New) (item Ru
 	}
 	input.Schedule.normalize(start)
 	id := undo.NewID(input.ID)
+	runTime := strings.TrimSpace(input.RunTime)
+	if runTime == "" {
+		runTime = DefaultRunTime
+	}
 	undoID, err = s.changes.Run(ctx, a, "recurring.create", func(u *undo.Unit) error {
 		rule := Rule{
 			Kind: input.Kind, Name: strings.TrimSpace(input.Name), Amount: input.Amount,
-			CategoryID: input.CategoryID, WalletID: input.WalletID, Schedule: input.Schedule,
+			CategoryID: input.CategoryID, WalletID: input.WalletID, Schedule: input.Schedule, RunTime: runTime,
 		}
 		existing, err := get(ctx, u, a, id)
 		item, isNew, err = undo.Reuse(existing, err, existing.Name == rule.Name && existing.Amount == rule.Amount && existing.Kind == rule.Kind)
@@ -203,10 +211,10 @@ func (s *Service) Create(ctx context.Context, a actor.Actor, input New) (item Ru
 		if err := u.Track(ctx, "recurring_rules", id); err != nil {
 			return err
 		}
-		if _, err := u.Exec(ctx, `INSERT INTO recurring_rules (id, user_id, kind, name, amount, category_id, wallet_id, frequency, every, weekdays, month_day, next_run_on)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+		if _, err := u.Exec(ctx, `INSERT INTO recurring_rules (id, user_id, kind, name, amount, category_id, wallet_id, frequency, every, weekdays, month_day, next_run_on, run_time)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
 			id, a.UserID, rule.Kind, rule.Name, rule.Amount, rule.CategoryID, rule.WalletID,
-			rule.Frequency, rule.Every, rule.Weekdays, rule.MonthDay, rule.NextRunOn); err != nil {
+			rule.Frequency, rule.Every, rule.Weekdays, rule.MonthDay, rule.NextRunOn, rule.RunTime); err != nil {
 			return fmt.Errorf("insert recurring rule: %w", err)
 		}
 		item, err = get(ctx, u, a, id)
@@ -227,10 +235,15 @@ func (s *Service) Update(ctx context.Context, a actor.Actor, id uuid.UUID, patch
 		patch.Kind.Apply(&item.Kind)
 		patch.Name.Apply(&item.Name)
 		patch.Amount.Apply(&item.Amount)
+		patch.RunTime.Apply(&item.RunTime)
 		patch.IsActive.Apply(&item.IsActive)
 		patch.CategoryID.ApplyNullable(&item.CategoryID)
 		patch.WalletID.ApplyNullable(&item.WalletID)
 		item.Name = strings.TrimSpace(item.Name)
+		item.RunTime = strings.TrimSpace(item.RunTime)
+		if item.RunTime == "" {
+			item.RunTime = DefaultRunTime
+		}
 		if item.Kind != previous.Kind && !patch.CategoryID.Set {
 			item.CategoryID = nil
 		}
@@ -244,10 +257,10 @@ func (s *Service) Update(ctx context.Context, a actor.Actor, id uuid.UUID, patch
 			return err
 		}
 		if _, err := u.Exec(ctx, `UPDATE recurring_rules SET kind = $3, name = $4, amount = $5, category_id = $6, wallet_id = $7,
-			frequency = $8, every = $9, weekdays = $10, month_day = $11, next_run_on = $12, is_active = $13, updated_at = now()
+			frequency = $8, every = $9, weekdays = $10, month_day = $11, next_run_on = $12, run_time = $13, is_active = $14, updated_at = now()
 			WHERE user_id = $1 AND id = $2`,
 			a.UserID, id, item.Kind, item.Name, item.Amount, item.CategoryID, item.WalletID,
-			item.Frequency, item.Every, item.Weekdays, item.MonthDay, item.NextRunOn, item.IsActive); err != nil {
+			item.Frequency, item.Every, item.Weekdays, item.MonthDay, item.NextRunOn, item.RunTime, item.IsActive); err != nil {
 			return fmt.Errorf("update recurring rule: %w", err)
 		}
 		item, err = get(ctx, u, a, id)

@@ -13,12 +13,16 @@ import 'transaction_form.dart';
 import 'transfer_form.dart';
 
 /// The words that name a transaction.
-String transactionTitle(Transaction item, L10n l) =>
-    item.note.isNotEmpty ? item.note : (item.isTransfer ? l.t('common.transfer') : item.categoryName ?? l.t('common.uncategorized'));
+String transactionTitle(Transaction item, L10n l) {
+  if (item.note.isNotEmpty) return item.note;
+  if (item.isTransfer) return l.t('common.transfer');
+  final category = item.categoryName ?? l.t('common.uncategorized');
+  return item.isRefund ? '${l.t('common.refund')} · $category' : category;
+}
 
-/// Income is green, expenses are red. Money that only moves has no color.
+/// Income and refunds are green, expenses are red. Money that only moves has no color.
 Color? kindColor(String kind) => switch (kind) {
-  'income' => Palette.income,
+  'income' || 'refund' => Palette.income,
   'expense' => Palette.expense,
   _ => null,
 };
@@ -92,11 +96,16 @@ class TransactionRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = ref.watch(l10nProvider);
+    final refundTag = item.isRefund && item.effectiveMonth != null && item.effectiveMonth != monthOf(item.occurredOn)
+        ? l.t('tx.refundFor', {'month': l.monthTick(item.effectiveMonth!)})
+        : null;
+    final baseDetail = dated ? l.relative(item.occurredOn) : item.walletName;
+    final detail = refundTag == null ? baseDetail : '$baseDetail · $refundTag';
     return ListRow(
       leading: leading ?? transactionTile(item),
       title: transactionTitle(item, l),
       titleLines: 2,
-      detail: dated ? l.relative(item.occurredOn) : item.walletName,
+      detail: detail,
       below: dated || !item.isTransfer ? null : _Route(item),
       detailIcon: dated ? null : Glyph(item.walletIcon ?? 'wallet', color: item.walletColor, size: 14),
       amount: hidden ? hiddenAmount : transactionAmount(item, l),

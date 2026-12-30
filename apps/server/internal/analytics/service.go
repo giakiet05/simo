@@ -139,19 +139,24 @@ func (s *Service) Overview(ctx context.Context, a actor.Actor, month calendar.Mo
 }
 
 // months returns one row per month from first to last, including empty months.
+// Refunds reduce the expense of their effective month rather than the month money returned.
 func (s *Service) months(ctx context.Context, a actor.Actor, first, last calendar.Month) ([]MonthFlow, error) {
 	return postgres.All[MonthFlow](ctx, s.pool, `SELECT m::date AS month,
 		COALESCE(sum(f.amount) FILTER (WHERE f.kind = 'income'), 0) AS income,
-		COALESCE(sum(f.amount) FILTER (WHERE f.kind = 'expense'), 0) AS expense,
-		COALESCE(sum(CASE f.kind WHEN 'income' THEN f.amount ELSE -f.amount END), 0) AS net
+		COALESCE(sum(f.amount) FILTER (WHERE f.kind = 'expense'), 0)
+			- COALESCE(sum(f.amount) FILTER (WHERE f.kind = 'refund'), 0) AS expense,
+		COALESCE(sum(CASE f.kind WHEN 'expense' THEN -f.amount ELSE f.amount END), 0) AS net
 		FROM generate_series($2::date::timestamp, $3::date::timestamp, interval '1 month') m
-		LEFT JOIN transactions f ON f.user_id = $1 AND f.occurred_on >= m::date AND f.occurred_on < (m + interval '1 month')::date
+		LEFT JOIN transactions f ON f.user_id = $1 AND (
+			(f.kind <> 'refund' AND f.occurred_on >= m::date AND f.occurred_on < (m + interval '1 month')::date)
+			OR (f.kind = 'refund' AND COALESCE(f.effective_month, date_trunc('month', f.occurred_on::timestamp)::date) = m::date)
+		)
 		GROUP BY m ORDER BY m`, a.UserID, first, last)
 }
 
 // firstMonth returns the month of the oldest income or expense, or latest when that is earlier.
 func (s *Service) firstMonth(ctx context.Context, a actor.Actor, latest calendar.Month) (calendar.Month, error) {
-	oldest, err := postgres.Scalar[*calendar.Date](ctx, s.pool, `SELECT min(occurred_on) FROM transactions WHERE user_id = $1`, a.UserID)
+	oldest, err := postgres.Scalar[*calendar.Date](ctx, s.pool, `SELECT min(LEAST(occurred_on, COALESCE(effective_month, occurred_on))) FROM transactions WHERE user_id = $1`, a.UserID)
 	if err != nil || oldest == nil || !oldest.Before(latest.First()) {
 		return latest, err
 	}
@@ -186,8 +191,15 @@ func (s *Service) CategoryStats(ctx context.Context, a actor.Actor, month calend
 	}
 	rows, err := postgres.All[row](ctx, s.pool, `
 		WITH totals AS (
-		    SELECT category_id, sum(amount) AS total, count(*) AS count FROM transactions
-		    WHERE user_id = $1 AND kind = $2 AND occurred_on BETWEEN $3 AND $4 GROUP BY category_id
+		    SELECT category_id,
+		           sum(CASE kind WHEN 'refund' THEN -amount ELSE amount END) AS total,
+		           count(*) AS count
+		    FROM transactions
+		    WHERE user_id = $1 AND (
+		        (kind = $2 AND occurred_on BETWEEN $3 AND $4)
+		        OR ($2 = 'expense' AND kind = 'refund' AND COALESCE(effective_month, date_trunc('month', occurred_on::timestamp)::date) = $3)
+		    )
+		    GROUP BY category_id
 		), limits AS (
 		    SELECT DISTINCT ON (category_id) category_id, amount FROM category_limits
 		    WHERE user_id = $1 AND effective_month <= $3 ORDER BY category_id, effective_month DESC
@@ -202,13 +214,21 @@ func (s *Service) CategoryStats(ctx context.Context, a actor.Actor, month calend
 		return CategoryStats{}, err
 	}
 	stats := CategoryStats{Month: month, Kind: kind, Items: make([]CategoryTotal, len(rows))}
+	var positiveTotal money.Amount
 	for _, item := range rows {
 		stats.Total += item.Total
+		if item.Total > 0 {
+			positiveTotal += item.Total
+		}
 	}
 	for index, item := range rows {
+		share := 0.0
+		if item.Total > 0 {
+			share = percent(item.Total, positiveTotal)
+		}
 		stats.Items[index] = CategoryTotal{
 			CategoryID: item.CategoryID, Name: item.Name, Icon: item.Icon, Color: item.Color,
-			Total: item.Total, Count: item.Count, Share: percent(item.Total, stats.Total), Limit: item.Limit,
+			Total: item.Total, Count: item.Count, Share: share, Limit: item.Limit,
 		}
 		if item.Limit != nil {
 			left := *item.Limit - item.Total

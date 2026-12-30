@@ -90,7 +90,7 @@ class L10n {
 
   /// Formats an income or an expense for a tight place.
   String shortFlow(String kind, Object amount) {
-    final value = kind == 'income' ? _num(amount) : -_num(amount);
+    final value = kind == 'income' || kind == 'refund' ? _num(amount) : -_num(amount);
     return '${value > 0 ? '+' : ''}${short(value)}';
   }
 
@@ -117,7 +117,7 @@ class L10n {
   }
 
   /// Formats an income with a plus sign or an expense with a minus sign.
-  String flow(String kind, Object amount) => signed(kind == 'income' ? _num(amount) : -_num(amount));
+  String flow(String kind, Object amount) => signed(kind == 'income' || kind == 'refund' ? _num(amount) : -_num(amount));
 
   /// Formats "spent / limit" briefly in one shared unit.
   String ratio(Object part, Object whole) => _inUnit([_num(part), _num(whole)]).join(' / ');

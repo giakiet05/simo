@@ -84,7 +84,8 @@ export function TransactionsPage() {
   }
   // Only categories that fit every selected transaction can be applied.
   const moving = chosen.some((item) => item.kind === 'transfer')
-  const selectedKind = chosen.every((item) => item.kind === chosen[0]?.kind) ? chosen[0]?.kind : undefined
+  const categoryKind = (kind?: string) => (kind === 'refund' ? 'expense' : kind)
+  const selectedKind = chosen.every((item) => categoryKind(item.kind) === categoryKind(chosen[0]?.kind)) ? categoryKind(chosen[0]?.kind) : undefined
   const ranged = Boolean(filter.from ?? filter.to)
   const period = filter.month ? 'pickMonth' : ranged ? (periodOf(filter.from, filter.to, today) ?? 'custom') : 'anyTime'
   const byAmount = Boolean(filter.min_amount ?? filter.max_amount)
@@ -145,6 +146,7 @@ export function TransactionsPage() {
           <Select label={t('tx.kind')} value={filter.kind ?? ''} onChange={(kind) => change({ kind, category_id: '' })} className={chip}>
             <option value="">{t('tx.anyKind')}</option>
             {kinds.map((kind) => <option key={kind.value} value={kind.value}>{kind.label}</option>)}
+            <option value="refund">{t('common.refund')}</option>
             <option value="transfer">{t('common.transfer')}</option>
           </Select>
           <Select label={t('common.wallet')} value={filter.wallet_id ?? ''} onChange={(id) => change({ wallet_id: id })} className={chip}>
@@ -153,7 +155,7 @@ export function TransactionsPage() {
           </Select>
           <Select label={t('common.category')} value={filter.category_id ?? ''} onChange={(id) => change({ category_id: id })} className={chip}>
             <option value="">{t('tx.anyCategory')}</option>
-            {categories.filter((category) => !filter.kind || category.kind === filter.kind).map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+            {categories.filter((category) => !filter.kind || category.kind === categoryKind(filter.kind)).map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
             <option value="none">{t('common.uncategorized')}</option>
           </Select>
           <button type="button" aria-label={t('tx.filter')} title={t('tx.filter')} aria-pressed={byAmount} onClick={() => setFiltering('amounts')} className={`flex items-center gap-2 ${chip} ${byAmount ? 'bg-soft! font-semibold text-brand' : ''}`}>
