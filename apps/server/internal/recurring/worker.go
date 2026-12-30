@@ -48,7 +48,12 @@ func (s *Service) RunDue(ctx context.Context) (int, error) {
 	for {
 		rows, err := postgres.All[due](ctx, s.pool, `SELECT r.user_id, r.id AS rule_id
 			FROM recurring_rules r JOIN users u ON u.id = r.user_id
-			WHERE r.is_active AND r.next_run_on <= (now() AT TIME ZONE u.timezone)::date AND r.id > $1
+			WHERE r.is_active
+			  AND (
+			    r.next_run_on < (now() AT TIME ZONE u.timezone)::date
+			    OR (r.next_run_on = (now() AT TIME ZONE u.timezone)::date AND r.run_time <= to_char(now() AT TIME ZONE u.timezone, 'HH24:MI'))
+			  )
+			  AND r.id > $1
 			  AND EXISTS (SELECT 1 FROM wallets w WHERE w.user_id = r.user_id AND w.is_default)
 			ORDER BY r.id LIMIT $2`, after, batchSize)
 		if err != nil {
@@ -75,7 +80,9 @@ func (s *Service) runOne(ctx context.Context, userID, ruleID uuid.UUID) (int, er
 		Name string
 		Schedule
 		NextRunOn calendar.Date
+		RunTime   string
 		Today     calendar.Date
+		NowTime   string
 	}
 	created := 0
 	err := postgres.InTx(ctx, s.pool, func(tx pgx.Tx) error {
@@ -83,8 +90,9 @@ func (s *Service) runOne(ctx context.Context, userID, ruleID uuid.UUID) (int, er
 		if _, err := tx.Exec(ctx, `SELECT 1 FROM users WHERE id = $1 FOR NO KEY UPDATE`, userID); err != nil {
 			return fmt.Errorf("lock user: %w", err)
 		}
-		rule, err := postgres.One[row](ctx, tx, `SELECT r.name, r.frequency, r.every, r.weekdays, r.month_day, r.next_run_on,
-			(now() AT TIME ZONE u.timezone)::date AS today
+		rule, err := postgres.One[row](ctx, tx, `SELECT r.name, r.frequency, r.every, r.weekdays, r.month_day, r.next_run_on, r.run_time,
+			(now() AT TIME ZONE u.timezone)::date AS today,
+			to_char(now() AT TIME ZONE u.timezone, 'HH24:MI') AS now_time
 			FROM recurring_rules r JOIN users u ON u.id = r.user_id WHERE r.id = $1 AND r.is_active`, ruleID)
 		if postgres.NotFound(err) {
 			return nil // switched off or deleted since the scan
@@ -94,7 +102,7 @@ func (s *Service) runOne(ctx context.Context, userID, ruleID uuid.UUID) (int, er
 		}
 		next := rule.NextRunOn
 		for range maxCatchUp {
-			if next.After(rule.Today) {
+			if next.After(rule.Today) || (next == rule.Today && rule.RunTime > rule.NowTime) {
 				break
 			}
 			tag, err := tx.Exec(ctx, `INSERT INTO transactions (user_id, kind, amount, note, wallet_id, category_id, occurred_on, recurring_rule_id, scheduled_for)

@@ -80,15 +80,17 @@ func (s Services) moneyTools() []*Tool {
 		fields{"wallet_id!": "", "actual_balance!": moneyText, "note": ""}, s.adjustWallet), s.previewAdjust)
 	adjust.prepare = s.prepareAdjust
 	return []*Tool{
-		define("transaction_create", "Record one or more incomes or expenses. Never use it for transfers, debts or goals.",
+		define("transaction_create", "Record one or more incomes, expenses or refunds. Never use it for transfers, debts or goals.",
 			fields{
-				"items!": "", "items.kind": "enum(expense,income) Omit for an expense.", "items.amount!": moneyText, "items.note": "Short description in the user's words.",
-				"items.wallet_id": walletText, "items.category_id": "The best matching category of the same kind. Omit when none fits.", "items.occurred_on": dateText,
+				"items!": "", "items.kind": "enum(expense,income,refund) Omit for an expense. Use refund for returned purchases (always uses an expense category).",
+				"items.amount!": moneyText, "items.note": "Short description in the user's words.",
+				"items.wallet_id": walletText, "items.category_id": "The best matching category (expense category for refund). Omit when none fits.",
+				"items.occurred_on": dateText, "items.effective_month": "YYYY-MM. Refunds only: the month whose spending this refund reduces. Omit for the month of occurred_on.",
 			}, s.createTransactions).writes(nil),
 		previewed(define("transaction_update", "Change transactions. With several ids only wallet_id, category_id and occurred_on can change; when transfers are among them, only occurred_on. Use transfer_update for one transfer.",
 			fields{
-				"ids!": "From transaction_view or an earlier result.", "kind": "enum(expense,income)", "amount": moneyText, "note": "",
-				"wallet_id": "", "category_id": "null removes the category.", "occurred_on": "YYYY-MM-DD",
+				"ids!": "From transaction_view or an earlier result.", "kind": "enum(expense,income,refund)", "amount": moneyText, "note": "",
+				"wallet_id": "", "category_id": "null removes the category.", "occurred_on": "YYYY-MM-DD", "effective_month": "YYYY-MM, refunds only.",
 			}, s.updateTransactions), s.previewUpdate).writes(countIDs),
 		confirmed(define("transaction_delete", "Delete transactions, transfers among them too. The user confirms first.", fields{"ids!": ""}, s.deleteTransactions), s.previewDelete),
 		s.receiptTool(),

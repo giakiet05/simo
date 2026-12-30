@@ -113,7 +113,13 @@ export function RecurringPage() {
                             <span className="text-lg font-medium whitespace-nowrap"><span className={`${amountSize(flow(rule.kind, rule.amount))} ${rule.is_active ? kindClass(rule.kind) : 'text-muted'}`}>{flow(rule.kind, rule.amount)}</span></span>
                             <span className="text-right text-[13px] leading-snug">
                               <span className="block">{describeSchedule(rule, locale)}</span>
-                              {rule.is_active && <span className="block text-muted">{t('recurring.nextOn', { date: soon(rule.next_run_on).toLowerCase() })}</span>}
+                              {rule.is_active && (
+                                <span className="block text-muted">
+                                  {rule.run_time && rule.run_time !== '00:00'
+                                    ? t('recurring.nextOnAt', { date: soon(rule.next_run_on).toLowerCase(), time: rule.run_time })
+                                    : t('recurring.nextOn', { date: soon(rule.next_run_on).toLowerCase() })}
+                                </span>
+                              )}
                             </span>
                           </div>
                         </div>
@@ -153,6 +159,7 @@ function RuleForm({ rule, draft, onClose }: { rule?: RecurringRule; draft?: Regu
   const [weekdays, setWeekdays] = useState(rule?.weekdays ?? (draft?.frequency === 'week' ? [weekday(draft.next_on)] : allWeekdays))
   const [monthDay, setMonthDay] = useState(rule?.month_day ?? Number((draft?.next_on ?? today).slice(8)))
   const [start, setStart] = useState<string | null>(draft?.next_on ?? null)
+  const [runTime, setRunTime] = useState(rule?.run_time ?? '00:00')
 
   const byWeekday = frequency === 'week' || (frequency === 'day' && every === 1)
   const schedule: Schedule = {
@@ -186,6 +193,7 @@ function RuleForm({ rule, draft, onClose }: { rule?: RecurringRule; draft?: Regu
     if (!amount.value) return showToast({ kind: 'error', text: t(amount.problem) })
     const body = {
       kind, name: name.trim(), amount: amount.amount, category_id: categoryId || null, wallet_id: walletId || null,
+      run_time: runTime,
       ...(scheduleChanged ? { ...schedule, start_on: startOn ?? today } : {}),
     }
     if (await run(() => (rule ? api.patch(`/recurring-rules/${rule.id}`, body) : api.post('/recurring-rules', { id, ...body })), { done: t('recurring.saved') })) onClose()
@@ -262,9 +270,19 @@ function RuleForm({ rule, draft, onClose }: { rule?: RecurringRule; draft?: Regu
           </div>
         )}
         <Stepper label={t('recurring.every')} text={t(units[frequency], { count: every })} value={every} min={1} max={99} onChange={setEvery} decrease={`${t('recurring.every')} −1`} increase={`${t('recurring.every')} +1`} />
+        <label className="flex min-h-13 items-center justify-between gap-4 rounded-[18px] bg-card px-4">
+          <span className="text-muted">{t('recurring.runTime')}</span>
+          <input
+            type="time"
+            aria-label={t('recurring.runTime')}
+            value={runTime}
+            onChange={(event) => { if (event.target.value) setRunTime(event.target.value.slice(0, 5)) }}
+            className="rounded-xl bg-white px-2.5 py-1.5 font-semibold outline-none focus-visible:outline-3 focus-visible:outline-brand"
+          />
+        </label>
         <div className="flex min-h-13 items-center justify-between rounded-[18px] bg-card px-4">
           <span className="text-muted">{t('recurring.next')}</span>
-          <span aria-live="polite" className="font-semibold">{next ? dayTitle(next) : '–'}</span>
+          <span aria-live="polite" className="font-semibold">{next ? `${dayTitle(next)}${runTime !== '00:00' ? ` · ${runTime}` : ''}` : '–'}</span>
         </div>
         {draft && next && (
           <p className="text-center text-[13px] text-muted">{t('regular.from', { date: soon(next) })}</p>

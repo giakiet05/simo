@@ -71,7 +71,7 @@ func list(c *gin.Context, service *Service) {
 func readFilter(c *gin.Context) (Filter, error) {
 	malformed := func(name string) error { return apperr.New(apperr.Malformed, name+" is not valid.") }
 	filter := Filter{Kind: c.Query("kind"), Query: c.Query("q")}
-	if filter.Kind != "" && filter.Kind != category.Income && filter.Kind != category.Expense && filter.Kind != Transfer {
+	if filter.Kind != "" && filter.Kind != category.Income && filter.Kind != category.Expense && filter.Kind != Refund && filter.Kind != Transfer {
 		return filter, malformed("kind")
 	}
 	if text := c.Query("month"); text != "" {

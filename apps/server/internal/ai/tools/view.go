@@ -80,7 +80,7 @@ func (s Services) viewTools() []*Tool {
 			}),
 		define("transaction_view", "Find income, expenses and transfers. summary covers every match, items at most 50; transfers count but add nothing to its income and expense. Also the way to get the id of a transaction before changing it.",
 			fields{
-				"from": "First day.", "to": "Last day.", "kind": "enum(expense,income,transfer)", "wallet_ids": "", "category_ids": "",
+				"from": "First day.", "to": "Last day.", "kind": "enum(expense,income,refund,transfer)", "wallet_ids": "", "category_ids": "",
 				"uncategorized": "Only transactions without a category.", "text": "Words in the note, category or wallet. Accents, sound-alike spelling (cafe, cà phê) and small typos do not matter. Use the other fields for time, amount and kind.",
 				"min_amount": moneyText, "max_amount": moneyText, "sort": "enum(newest,largest)", "cursor": "next_cursor of the previous page.", "show!": showText,
 			}, s.viewTransactions),

@@ -165,6 +165,7 @@ function movementTitle({ source, title, note, delta }: Movement, { t }: Locale):
   switch (source) {
     case 'income':
     case 'expense': return note || name || t('common.uncategorized')
+    case 'refund': return note || `${t('common.refund')} · ${name || t('common.uncategorized')}`
     case 'transfer_out': return t('move.transferOut', { name })
     case 'transfer_in': return t('move.transferIn', { name })
     case 'adjustment': return note || t(Number(delta) > 0 ? 'move.adjustUp' : 'move.adjustDown')

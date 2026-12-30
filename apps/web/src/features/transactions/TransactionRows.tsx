@@ -2,6 +2,7 @@ import { ArrowRight } from 'lucide-react'
 import { useState } from 'react'
 import type { Transaction } from '../../api/types.ts'
 import { kindClass } from '../../lib/color.ts'
+import { monthOf } from '../../lib/dates.ts'
 import { useLocale, type Locale } from '../../lib/locale.ts'
 import { Glyph, Tile } from '../../ui/Glyph.tsx'
 import { Row } from '../../ui/layout.tsx'
@@ -10,7 +11,9 @@ import { TransactionForm } from './TransactionForm.tsx'
 /** How a transaction or transfer looks in every list. A transfer has no sign and no color. */
 export function describeTransaction(item: Transaction, { t, flow, money }: Pick<Locale, 't' | 'flow' | 'money'>) {
   const moving = item.kind === 'transfer'
-  const kind = moving ? t('common.transfer') : (item.category_name ?? t('common.uncategorized'))
+  const refunding = item.kind === 'refund'
+  const category = item.category_name ?? t('common.uncategorized')
+  const kind = moving ? t('common.transfer') : refunding ? `${t('common.refund')} · ${category}` : category
   return {
     icon: moving ? 'transfer' : item.category_icon,
     color: moving ? null : item.category_color,
@@ -44,13 +47,16 @@ export function TransactionRows({ items, dates = true, wallets = true }: { items
     <>
       {items.map((item) => {
         const { icon, color, title, amount, amountClass } = describeTransaction(item, locale)
+        const refundTag = item.kind === 'refund' && item.effective_month && item.effective_month !== monthOf(item.occurred_on)
+          ? locale.t('tx.refundFor', { month: locale.monthTick(item.effective_month) })
+          : null
         return (
           <Row
             key={item.id}
             icon={<Tile icon={icon} color={color} />}
             title={title}
             long
-            detail={<>{dates && <span>{locale.relative(item.occurred_on)}</span>}{wallets && <WalletNames item={item} />}</>}
+            detail={<>{dates && <span>{locale.relative(item.occurred_on)}</span>}{refundTag && <span className="rounded bg-soft px-1.5 py-0.5 text-[11px] font-medium text-brand">{refundTag}</span>}{wallets && <WalletNames item={item} />}</>}
             amount={amount}
             amountClass={amountClass}
             onClick={() => setEditing(item)}

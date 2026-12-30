@@ -138,8 +138,10 @@ extension type Transaction(Json json) {
   String? get categoryIcon => json['category_icon'] as String?;
   String? get categoryColor => json['category_color'] as String?;
   String get occurredOn => json['occurred_on'] as String;
+  String? get effectiveMonth => json['effective_month'] as String?;
   String get createdAt => json['created_at'] as String;
   bool get isTransfer => kind == 'transfer';
+  bool get isRefund => kind == 'refund';
 
   /// The same record in the shape of the transfer endpoints.
   Transfer get transfer => Transfer({...json, 'from_wallet_id': walletId, 'from_wallet_name': walletName});
@@ -232,6 +234,7 @@ extension type RecurringRule(Json json) {
   List<int>? get weekdays => (json['weekdays'] as List?)?.cast<int>();
   int? get monthDay => json['month_day'] as int?;
   String get nextRunOn => json['next_run_on'] as String;
+  String get runTime => (json['run_time'] as String?) ?? '00:00';
   bool get isActive => json['is_active'] as bool;
 }
 

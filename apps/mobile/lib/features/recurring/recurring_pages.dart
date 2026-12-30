@@ -183,7 +183,13 @@ class _RuleCard extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Text(scheduleOf(rule).describe(l), textAlign: TextAlign.right, style: Styles.body),
-                        if (rule.isActive) Text(l.t('recurring.nextOn', {'date': l.soon(rule.nextRunOn)}), style: Styles.small),
+                        if (rule.isActive)
+                          Text(
+                            rule.runTime != '00:00'
+                                ? l.t('recurring.nextOnAt', {'date': l.soon(rule.nextRunOn), 'time': rule.runTime})
+                                : l.t('recurring.nextOn', {'date': l.soon(rule.nextRunOn)}),
+                            style: Styles.small,
+                          ),
                       ],
                     ),
                   ),
@@ -239,12 +245,13 @@ class _RecurringFormState extends FormState<RecurringForm> {
   late List<int> _weekdays = _saved?.weekdays ?? (_draft?.frequency == 'week' ? [weekday(_draft!.nextOn)] : allWeekdays);
   late int _monthDay = _saved?.monthDay ?? int.parse((_draft?.nextOn ?? l.today).substring(8));
   late String? _start = _draft?.nextOn;
+  late String _runTime = _saved?.runTime ?? '00:00';
 
   @override
   void prepare() => _amount = AmountInput.saved(_saved?.amount ?? _draft?.amount, l.separators);
 
   @override
-  String get snapshot => [_kind, _name.text, _amount.text, _categoryId, _walletId, _schedule, _start].join('|');
+  String get snapshot => [_kind, _name.text, _amount.text, _categoryId, _walletId, _schedule, _start, _runTime].join('|');
 
   bool get _byWeekday => _frequency == 'week' || (_frequency == 'day' && _every == 1);
 
@@ -281,6 +288,7 @@ class _RecurringFormState extends FormState<RecurringForm> {
       'amount': _amount.amount,
       'category_id': _categoryId,
       'wallet_id': _walletId,
+      'run_time': _runTime,
       if (_rescheduled) ...{..._schedule.toJson(), 'start_on': _startOn},
     };
     final reply = await changes.run(
@@ -435,6 +443,23 @@ class _RecurringFormState extends FormState<RecurringForm> {
           const SizedBox(height: 14),
           CardBox(
             children: [
+              FieldRow(
+                l.t('recurring.runTime'),
+                value: _runTime,
+                onTap: () async {
+                  final parts = _runTime.split(':');
+                  final initial = TimeOfDay(hour: int.tryParse(parts[0]) ?? 0, minute: int.tryParse(parts[1]) ?? 0);
+                  final picked = await showTimePicker(
+                    context: context,
+                    initialTime: initial,
+                    builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true), child: child!),
+                  );
+                  if (picked == null) return;
+                  final hh = picked.hour.toString().padLeft(2, '0');
+                  final mm = picked.minute.toString().padLeft(2, '0');
+                  setState(() => _runTime = '$hh:$mm');
+                },
+              ),
               FieldRow(
                 l.t('recurring.next'),
                 value: next == null ? '–' : l.dayTitle(next),

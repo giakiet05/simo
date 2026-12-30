@@ -17,6 +17,7 @@ import (
 	"simo/server/internal/fold"
 	"simo/server/internal/money"
 	"simo/server/internal/postgres"
+	"simo/server/internal/transaction"
 )
 
 const (
@@ -41,21 +42,41 @@ type entry struct {
 	WalletID        uuid.UUID
 	WalletName      string
 	OccurredOn      calendar.Date
+	EffectiveMonth  *calendar.Month
 	CreatedAt       time.Time
 	Note            string
 	RecurringRuleID *uuid.UUID
 }
 
-// entries loads everything that counts as income or expense in a period, oldest first.
+// signedAmount returns the amount contributed to its kind (refunds reduce expense).
+func (e entry) signedAmount() money.Amount {
+	if e.Kind == transaction.Refund {
+		return -e.Amount
+	}
+	return e.Amount
+}
+
+// effectiveMonth returns the month this entry belongs to for spending analysis.
+func (e entry) effectiveMonth() calendar.Month {
+	if e.EffectiveMonth != nil {
+		return *e.EffectiveMonth
+	}
+	return e.OccurredOn.Month()
+}
+
+// entries loads everything that counts as income, expense or refund in a period, oldest first.
 func (s *Service) entries(ctx context.Context, a actor.Actor, from, to calendar.Date) ([]entry, error) {
 	return postgres.All[entry](ctx, s.pool, `
 		SELECT t.id, t.kind, t.amount, t.category_id, COALESCE(c.name, $4) AS category_name,
 		       c.icon AS category_icon, c.color AS category_color, t.wallet_id, w.name AS wallet_name,
-		       t.occurred_on, t.created_at, t.note, t.recurring_rule_id
+		       t.occurred_on, t.effective_month, t.created_at, t.note, t.recurring_rule_id
 		FROM transactions t
 		JOIN wallets w ON w.id = t.wallet_id
 		LEFT JOIN categories c ON c.id = t.category_id
-		WHERE t.user_id = $1 AND t.occurred_on BETWEEN $2 AND $3
+		WHERE t.user_id = $1 AND (
+		    (t.kind <> 'refund' AND t.occurred_on BETWEEN $2 AND $3)
+		    OR (t.kind = 'refund' AND COALESCE(t.effective_month, date_trunc('month', t.occurred_on::timestamp)::date) BETWEEN $2 AND $3)
+		)
 		ORDER BY t.occurred_on, t.created_at`, a.UserID, from, to, uncategorized[a.Language])
 }
 
@@ -129,7 +150,8 @@ func (s *Service) StatsQuery(ctx context.Context, a actor.Actor, query Query) (Q
 func (q Query) filter(all []entry) []entry {
 	words := strings.Fields(fold.String(q.Text))
 	return slices.DeleteFunc(slices.Clone(all), func(item entry) bool {
-		if item.Kind != q.Kind || (len(q.WalletIDs) > 0 && !slices.Contains(q.WalletIDs, item.WalletID)) {
+		matchesKind := item.Kind == q.Kind || (q.Kind == category.Expense && item.Kind == transaction.Refund)
+		if !matchesKind || (len(q.WalletIDs) > 0 && !slices.Contains(q.WalletIDs, item.WalletID)) {
 			return true
 		}
 		if q.Uncategorized || len(q.CategoryIDs) > 0 {
@@ -185,7 +207,7 @@ func groupKey(item entry, by string) string {
 	case "week":
 		return item.OccurredOn.AddDays(1 - item.OccurredOn.ISOWeekday()).String()
 	case "month":
-		return item.OccurredOn.Month().String()
+		return item.effectiveMonth().String()
 	case "weekday":
 		return fmt.Sprintf("%d_%s", item.OccurredOn.ISOWeekday(), item.OccurredOn.Format("Monday"))
 	case "wallet":
@@ -198,7 +220,7 @@ func groupKey(item entry, by string) string {
 func total(items []entry) money.Amount {
 	var sum money.Amount
 	for _, item := range items {
-		sum += item.Amount
+		sum += item.signedAmount()
 	}
 	return sum
 }
@@ -209,7 +231,7 @@ func summarize(items []entry) Summary {
 	}
 	amounts := make([]money.Amount, len(items))
 	for index, item := range items {
-		amounts[index] = item.Amount
+		amounts[index] = item.signedAmount()
 	}
 	slices.Sort(amounts)
 	sum := total(items)
@@ -298,7 +320,7 @@ func compare(current, previous []entry) Comparison {
 			if differences[name] == nil {
 				differences[name] = &Difference{Name: name}
 			}
-			apply(differences[name], item.Amount)
+			apply(differences[name], item.signedAmount())
 		}
 	}
 	add(current, func(d *Difference, amount money.Amount) { d.Current += amount })

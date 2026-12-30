@@ -57,7 +57,7 @@ func Load(getenv func(string) string) (Config, error) {
 		TrustedProxies:  reader.list("TRUSTED_PROXIES"),
 		ClientIPHeader:  reader.text("CLIENT_IP_HEADER", ""),
 		DevLogin:        reader.flag("DEV_LOGIN", false),
-		RecurringEvery:  time.Duration(reader.number("RECURRING_INTERVAL_SECONDS", 300)) * time.Second,
+		RecurringEvery:  time.Duration(reader.number("RECURRING_INTERVAL_SECONDS", 60)) * time.Second,
 		AI: AI{
 			Enabled:         reader.flag("AI_ENABLED", true),
 			BaseURL:         strings.TrimRight(reader.text("AI_BASE_URL", "https://api.openai.com/v1"), "/"),
