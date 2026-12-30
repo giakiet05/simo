@@ -15,6 +15,7 @@ import (
 	"simo/server/internal/category"
 	"simo/server/internal/money"
 	"simo/server/internal/postgres"
+	"simo/server/internal/transaction"
 )
 
 const (
@@ -150,10 +151,10 @@ func planLimits(items []entry, current []category.Category, months []calendar.Mo
 	flexByCat := map[uuid.UUID][]money.Amount{}
 	recByCat := map[uuid.UUID][]money.Amount{}
 	for _, item := range items {
-		if item.Kind != category.Expense || item.CategoryID == nil {
+		if (item.Kind != category.Expense && item.Kind != transaction.Refund) || item.CategoryID == nil {
 			continue
 		}
-		idx, ok := monthIdx[item.OccurredOn.Month()]
+		idx, ok := monthIdx[item.effectiveMonth()]
 		if !ok {
 			continue
 		}
@@ -162,12 +163,12 @@ func planLimits(items []entry, current []category.Category, months []calendar.Mo
 			if recByCat[id] == nil {
 				recByCat[id] = make([]money.Amount, len(months))
 			}
-			recByCat[id][idx] += item.Amount
+			recByCat[id][idx] += item.signedAmount()
 		} else {
 			if flexByCat[id] == nil {
 				flexByCat[id] = make([]money.Amount, len(months))
 			}
-			flexByCat[id][idx] += item.Amount
+			flexByCat[id][idx] += item.signedAmount()
 		}
 	}
 

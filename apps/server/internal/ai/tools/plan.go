@@ -39,7 +39,7 @@ func (s Services) planTools() []*Tool {
 		"frequency!": "enum(day,week,month,year)", "every": "Interval, 1 by default.",
 		"weekdays": "1 is Monday, 7 is Sunday. Only for day and week.", "month_day": "1 to 31. Only for month and year.",
 		"kind!": "enum(expense,income)", "name!": "", "amount!": moneyText, "category_id": "", "wallet_id": "Omit for the default wallet.",
-		"start_on": "First possible day. " + dateText,
+		"start_on": "First possible day. " + dateText, "run_time": "HH:MM (24-hour). Omit for 00:00.",
 	}
 	return []*Tool{
 		define("debt_person_create", "Add a person to the debt book. Check first that they are not there yet.",
@@ -143,6 +143,7 @@ func (s Services) planTools() []*Tool {
 			fields{
 				"id!": "", "is_active": "", "kind": "enum(expense,income)", "name": "", "amount": moneyText, "category_id": "", "wallet_id": "",
 				"frequency": "enum(day,week,month,year)", "every": "", "weekdays": "null: every day.", "month_day": "", "start_on": "YYYY-MM-DD",
+				"run_time": "HH:MM (24-hour).",
 			},
 			func(ctx context.Context, a actor.Actor, input struct {
 				byID

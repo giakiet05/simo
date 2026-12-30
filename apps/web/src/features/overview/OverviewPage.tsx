@@ -158,7 +158,7 @@ interface PanelsProps {
   days: number
 }
 
-/** Three-column bento grid showing categories, wallets, chart, goals, upcoming and recent transactions. */
+/** Balanced two-column dashboard showing charts and categories on the left, activity and plans on the right. */
 function Panels({ data, month, hidden, goals, rules, days }: PanelsProps) {
   const { t, money, flow, soon, today } = useLocale()
   const navigate = useNavigate()
@@ -169,12 +169,30 @@ function Panels({ data, month, hidden, goals, rules, days }: PanelsProps) {
     .slice(0, 4)
   const open = goals.filter((goal) => !goal.completed_on).slice(0, 4)
   return (
-    <div className="grid items-start gap-3 xl:grid-cols-12">
-      {/* Left column: Categories + Wallets */}
-      <div className="flex min-w-0 flex-col gap-3 xl:col-span-4">
+    <div className="grid items-start gap-4 lg:grid-cols-12">
+      {/* Left column: Monthly trend + Spending by category */}
+      <div className="flex min-w-0 flex-col gap-4 lg:col-span-7">
+        <div className="rounded-2xl border border-line bg-white p-4">
+          <PanelTitle title={t('home.byMonth')} to="/stats" />
+          <MonthBars items={data.expense_by_month} selected={month} hidden={hidden} />
+        </div>
         <div className="rounded-2xl border border-line bg-white p-4">
           <PanelTitle title={t('home.byCategory')} to="/stats" />
           {data.categories.length > 0 ? <CategoryBars items={data.categories} onPick={(id) => navigate(`/categories/${id}`)} /> : <Empty text={t('home.noSpending')} />}
+        </div>
+      </div>
+
+      {/* Right column: Recent transactions, Wallets, Goals & Upcoming */}
+      <div className="flex min-w-0 flex-col gap-4 lg:col-span-5">
+        <div className="rounded-2xl border border-line bg-white p-4">
+          <PanelTitle title={t('home.recent')} to="/transactions" />
+          {data.recent_transactions.length > 0 ? (
+            <div className="-mx-2 max-h-[420px] overflow-x-hidden overflow-y-auto px-2">
+              <TransactionRows items={data.recent_transactions} />
+            </div>
+          ) : (
+            <Empty text={t('home.noSpending')} />
+          )}
         </div>
         <div className="rounded-2xl border border-line bg-white p-4">
           <PanelTitle title={t('nav.wallets')} to="/wallets" />
@@ -184,65 +202,41 @@ function Panels({ data, month, hidden, goals, rules, days }: PanelsProps) {
             ))}
           </div>
         </div>
-      </div>
-
-      {/* Center column: Monthly chart + Goals & Upcoming */}
-      <div className="flex min-w-0 flex-col gap-3 xl:col-span-5">
-        <div className="rounded-2xl border border-line bg-white p-4">
-          <PanelTitle title={t('home.byMonth')} to="/stats" />
-          <MonthBars items={data.expense_by_month} selected={month} hidden={hidden} />
-        </div>
-        {(open.length > 0 || upcoming.length > 0) && (
-          <div className={`grid gap-3 ${open.length > 0 && upcoming.length > 0 ? 'md:grid-cols-2' : ''}`}>
-            {open.length > 0 && (
-              <div className="rounded-2xl border border-line bg-white p-4">
-                <PanelTitle title={t('nav.goals')} to="/goals" />
-                <div className="flex flex-col gap-2">
-                  {open.map((goal) => {
-                    const percent = Number(goal.target_amount) > 0 ? (Number(goal.saved) / Number(goal.target_amount)) * 100 : 0
-                    return (
-                      <button key={goal.id} type="button" onClick={() => navigate(`/goals/${goal.id}`)} className="-mx-2 flex min-h-13 w-[calc(100%+16px)] items-center gap-2.5 rounded-xl px-2 text-left hover:bg-soft/60">
-                        <Tile icon={goal.icon} color={goal.color} size={32} />
-                        <span className="min-w-0 flex-1">
-                          <span className="mb-1 flex justify-between gap-2 text-sm"><span className="truncate font-medium">{goal.name}</span><span className="font-semibold">{Math.floor(percent)}%</span></span>
-                          <Progress percent={percent} height={8} />
-                        </span>
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-            )}
-            {upcoming.length > 0 && (
-              <div className="rounded-2xl border border-line bg-white p-4">
-                <PanelTitle title={t('home.upcoming')} to="/recurring" />
-                <div className="divide-y divide-line/70">
-                  {upcoming.map((rule) => (
-                    <Row
-                      key={rule.id}
-                      icon={<Tile icon={rule.category_icon} color={rule.category_color} size={32} />}
-                      title={rule.name}
-                      detail={soon(rule.next_run_on)}
-                      amount={flow(rule.kind, rule.amount)}
-                      amountClass={kindClass(rule.kind)}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
+        {open.length > 0 && (
+          <div className="rounded-2xl border border-line bg-white p-4">
+            <PanelTitle title={t('nav.goals')} to="/goals" />
+            <div className="flex flex-col gap-2">
+              {open.map((goal) => {
+                const percent = Number(goal.target_amount) > 0 ? (Number(goal.saved) / Number(goal.target_amount)) * 100 : 0
+                return (
+                  <button key={goal.id} type="button" onClick={() => navigate(`/goals/${goal.id}`)} className="-mx-2 flex min-h-13 w-[calc(100%+16px)] items-center gap-2.5 rounded-xl px-2 text-left hover:bg-soft/60">
+                    <Tile icon={goal.icon} color={goal.color} size={32} />
+                    <span className="min-w-0 flex-1">
+                      <span className="mb-1 flex justify-between gap-2 text-sm"><span className="truncate font-medium">{goal.name}</span><span className="font-semibold">{Math.floor(percent)}%</span></span>
+                      <Progress percent={percent} height={8} />
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
           </div>
         )}
-      </div>
-
-      {/* Right column: Recent transactions with internal scroll */}
-      <div className="min-w-0 rounded-2xl border border-line bg-white p-4 xl:col-span-3">
-        <PanelTitle title={t('home.recent')} to="/transactions" />
-        {data.recent_transactions.length > 0 ? (
-          <div className="max-h-[540px] overflow-y-auto pr-1">
-            <TransactionRows items={data.recent_transactions} />
+        {upcoming.length > 0 && (
+          <div className="rounded-2xl border border-line bg-white p-4">
+            <PanelTitle title={t('home.upcoming')} to="/recurring" />
+            <div className="divide-y divide-line/70">
+              {upcoming.map((rule) => (
+                <Row
+                  key={rule.id}
+                  icon={<Tile icon={rule.category_icon} color={rule.category_color} size={32} />}
+                  title={rule.name}
+                  detail={rule.run_time && rule.run_time !== '00:00' ? `${soon(rule.next_run_on)} · ${rule.run_time}` : soon(rule.next_run_on)}
+                  amount={flow(rule.kind, rule.amount)}
+                  amountClass={kindClass(rule.kind)}
+                />
+              ))}
+            </div>
           </div>
-        ) : (
-          <Empty text={t('home.noSpending')} />
         )}
       </div>
     </div>

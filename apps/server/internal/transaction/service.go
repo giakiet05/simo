@@ -29,14 +29,24 @@ func NewService(pool postgres.Pool, changes *undo.Manager) *Service {
 	return &Service{pool: pool, changes: changes}
 }
 
+// categoryKind maps a transaction kind to the category kind it may reference.
+// Refunds always belong to expense categories.
+func categoryKind(kind string) string {
+	if kind == Refund {
+		return category.Expense
+	}
+	return kind
+}
+
 // validate normalizes and checks the fields shared by create and update.
-func validate(kind string, amount money.Amount, formula **string, note *string) error {
+func validate(kind string, amount money.Amount, formula **string, note *string, effectiveMonth *calendar.Month) error {
 	*note = strings.TrimSpace(*note)
 	if *formula != nil && strings.TrimSpace(**formula) == "" {
 		*formula = nil
 	}
 	var check apperr.Checker
-	check.Require(kind == category.Income || kind == category.Expense, "kind", "INVALID")
+	check.Require(kind == category.Income || kind == category.Expense || kind == Refund, "kind", "INVALID")
+	check.Require(effectiveMonth == nil || kind == Refund, "effective_month", "NOT_ALLOWED")
 	check.Require(amount > 0 && amount <= money.Max, "amount", "OUT_OF_RANGE")
 	check.Text(*note, "note", false, maxNote)
 	if *formula != nil {
@@ -74,12 +84,17 @@ func (s *Service) CreateMany(ctx context.Context, a actor.Actor, inputs []New) (
 // Insert adds a transaction inside a larger change, such as running a recurring rule.
 func Insert(ctx context.Context, u *undo.Unit, input New) (Transaction, bool, error) {
 	a := u.Actor
-	if err := validate(input.Kind, input.Amount, &input.Formula, &input.Note); err != nil {
+	if err := validate(input.Kind, input.Amount, &input.Formula, &input.Note, input.EffectiveMonth); err != nil {
 		return Transaction{}, false, err
 	}
 	date := a.Today()
 	if input.OccurredOn != nil {
 		date = *input.OccurredOn
+	}
+	effectiveMonth := input.EffectiveMonth
+	if input.Kind == Refund && effectiveMonth == nil {
+		month := date.Month()
+		effectiveMonth = &month
 	}
 	id := undo.NewID(input.ID)
 	existing, err := get(ctx, u, a, id)
@@ -94,16 +109,16 @@ func Insert(ctx context.Context, u *undo.Unit, input New) (Transaction, bool, er
 		return Transaction{}, false, err
 	}
 	if input.CategoryID != nil {
-		if err := category.Require(ctx, u, a.UserID, *input.CategoryID, input.Kind); err != nil {
+		if err := category.Require(ctx, u, a.UserID, *input.CategoryID, categoryKind(input.Kind)); err != nil {
 			return Transaction{}, false, err
 		}
 	}
 	if err := u.Track(ctx, "transactions", id); err != nil {
 		return Transaction{}, false, err
 	}
-	if _, err := u.Exec(ctx, `INSERT INTO transactions (id, user_id, kind, amount, formula, note, wallet_id, category_id, occurred_on, recurring_rule_id)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-		id, a.UserID, input.Kind, input.Amount, input.Formula, input.Note, walletID, input.CategoryID, date, input.RecurringRuleID); err != nil {
+	if _, err := u.Exec(ctx, `INSERT INTO transactions (id, user_id, kind, amount, formula, note, wallet_id, category_id, occurred_on, effective_month, recurring_rule_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+		id, a.UserID, input.Kind, input.Amount, input.Formula, input.Note, walletID, input.CategoryID, date, effectiveMonth, input.RecurringRuleID); err != nil {
 		return Transaction{}, false, fmt.Errorf("insert transaction: %w", err)
 	}
 	item, err = get(ctx, u, a, id)
@@ -134,14 +149,28 @@ func (s *Service) Update(ctx context.Context, a actor.Actor, id uuid.UUID, patch
 		patch.OccurredOn.Apply(&item.OccurredOn)
 		patch.CategoryID.ApplyNullable(&item.CategoryID)
 		patch.Formula.ApplyNullable(&item.Formula)
-		if item.Kind != previous.Kind && !patch.CategoryID.Set {
+		patch.EffectiveMonth.ApplyNullable(&item.EffectiveMonth)
+		if categoryKind(item.Kind) != categoryKind(previous.Kind) && !patch.CategoryID.Set {
 			item.CategoryID = nil
+		}
+		if item.Kind != Refund && !patch.EffectiveMonth.Set {
+			item.EffectiveMonth = nil
+		}
+		if item.Kind == Refund {
+			if item.EffectiveMonth == nil {
+				month := item.OccurredOn.Month()
+				item.EffectiveMonth = &month
+			} else if item.OccurredOn != previous.OccurredOn && !patch.EffectiveMonth.Set &&
+				previous.EffectiveMonth != nil && *previous.EffectiveMonth == previous.OccurredOn.Month() {
+				month := item.OccurredOn.Month()
+				item.EffectiveMonth = &month
+			}
 		}
 		// A formula that no longer produces the amount would mislead.
 		if item.Amount != previous.Amount && !patch.Formula.Set {
 			item.Formula = nil
 		}
-		if err := validate(item.Kind, item.Amount, &item.Formula, &item.Note); err != nil {
+		if err := validate(item.Kind, item.Amount, &item.Formula, &item.Note, item.EffectiveMonth); err != nil {
 			return err
 		}
 		if item.WalletID != previous.WalletID {
@@ -150,7 +179,7 @@ func (s *Service) Update(ctx context.Context, a actor.Actor, id uuid.UUID, patch
 			}
 		}
 		if item.CategoryID != nil {
-			if err := category.Require(ctx, u, a.UserID, *item.CategoryID, item.Kind); err != nil {
+			if err := category.Require(ctx, u, a.UserID, *item.CategoryID, categoryKind(item.Kind)); err != nil {
 				return err
 			}
 		}
@@ -158,8 +187,8 @@ func (s *Service) Update(ctx context.Context, a actor.Actor, id uuid.UUID, patch
 			return err
 		}
 		if _, err := u.Exec(ctx, `UPDATE transactions SET kind = $3, amount = $4, formula = $5, note = $6, wallet_id = $7,
-			category_id = $8, occurred_on = $9, updated_at = now() WHERE user_id = $1 AND id = $2`,
-			a.UserID, id, item.Kind, item.Amount, item.Formula, item.Note, item.WalletID, item.CategoryID, item.OccurredOn); err != nil {
+			category_id = $8, occurred_on = $9, effective_month = $10, updated_at = now() WHERE user_id = $1 AND id = $2`,
+			a.UserID, id, item.Kind, item.Amount, item.Formula, item.Note, item.WalletID, item.CategoryID, item.OccurredOn, item.EffectiveMonth); err != nil {
 			return fmt.Errorf("update transaction: %w", err)
 		}
 		item, err = get(ctx, u, a, id)
@@ -258,7 +287,7 @@ func (s *Service) UpdateMany(ctx context.Context, a actor.Actor, input BulkUpdat
 				return err
 			}
 			for _, kind := range kinds {
-				if err := category.Require(ctx, u, a.UserID, *set.CategoryID.Value, kind); err != nil {
+				if err := category.Require(ctx, u, a.UserID, *set.CategoryID.Value, categoryKind(kind)); err != nil {
 					return err
 				}
 			}

@@ -93,7 +93,7 @@ func readPhrase(text string, words int, today calendar.Date) (term, bool) {
 // readKind understands the names of the three kinds, also while they are being typed.
 func readKind(text string) string {
 	for _, item := range []struct{ label, english, kind string }{
-		{"chi tieu", "expense", category.Expense}, {"thu nhap", "income", category.Income}, {"chuyen tien", "transfer", Transfer},
+		{"chi tieu", "expense", category.Expense}, {"thu nhap", "income", category.Income}, {"hoan tien", "refund", Refund}, {"chuyen tien", "transfer", Transfer},
 	} {
 		if text == item.english || (len(text) >= minPrefix && strings.HasPrefix(item.label, text)) {
 			return item.kind

@@ -120,6 +120,7 @@ CREATE TABLE recurring_rules (
     weekdays    SMALLINT[],                      -- ISO weekdays, 1 = Monday
     month_day   SMALLINT CHECK (month_day BETWEEN 1 AND 31),
     next_run_on DATE NOT NULL,
+    run_time    TEXT NOT NULL DEFAULT '00:00' CHECK (run_time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'),
     is_active   BOOLEAN NOT NULL DEFAULT TRUE,
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -142,20 +143,22 @@ CREATE INDEX recurring_rules_user_idx ON recurring_rules (user_id);
 CREATE TABLE transactions (
     id                UUID PRIMARY KEY DEFAULT uuidv7(),
     user_id           UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    kind              TEXT NOT NULL CHECK (kind IN ('income', 'expense')),
+    kind              TEXT NOT NULL CHECK (kind IN ('income', 'expense', 'refund')),
     amount            NUMERIC(14, 2) NOT NULL CHECK (amount > 0 AND amount <= 999999999),
     formula           TEXT,                      -- calculator input, e.g. 45000+20000
     note              TEXT NOT NULL DEFAULT '',
     wallet_id         UUID NOT NULL,
     category_id       UUID,                      -- NULL: uncategorized
     occurred_on       DATE NOT NULL,
+    effective_month   DATE CHECK (effective_month IS NULL OR EXTRACT(DAY FROM effective_month) = 1),
     recurring_rule_id UUID,
     scheduled_for     DATE,                      -- NULL for manual runs of a rule
     created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CHECK (effective_month IS NULL OR kind = 'refund'),
     FOREIGN KEY (user_id, wallet_id) REFERENCES wallets (user_id, id),
-    FOREIGN KEY (user_id, category_id, kind)
-        REFERENCES categories (user_id, id, kind) ON DELETE SET NULL (category_id),
+    FOREIGN KEY (user_id, category_id)
+        REFERENCES categories (user_id, id) ON DELETE SET NULL (category_id),
     FOREIGN KEY (user_id, recurring_rule_id)
         REFERENCES recurring_rules (user_id, id) ON DELETE SET NULL (recurring_rule_id)
 );
@@ -163,6 +166,7 @@ CREATE INDEX transactions_user_date_idx ON transactions (user_id, occurred_on DE
 -- Covering: balances are summed from the index without reading the table.
 CREATE INDEX transactions_wallet_idx ON transactions (wallet_id, occurred_on DESC) INCLUDE (kind, amount);
 CREATE INDEX transactions_category_idx ON transactions (category_id, occurred_on DESC);
+CREATE INDEX transactions_refund_month_idx ON transactions (user_id, effective_month) WHERE kind = 'refund';
 -- A scheduled occurrence can create at most one transaction, even if the worker retries.
 CREATE UNIQUE INDEX transactions_recurring_once_idx ON transactions (recurring_rule_id, scheduled_for);
 
@@ -393,7 +397,7 @@ CREATE INDEX ai_memories_user_idx ON ai_memories (user_id, updated_at DESC);
 -- Every change to a wallet balance, one row per effect.
 CREATE VIEW wallet_movements AS
 SELECT user_id, wallet_id, kind AS source, id AS source_id, occurred_on, created_at, note,
-       CASE kind WHEN 'income' THEN amount ELSE -amount END AS delta
+       CASE kind WHEN 'expense' THEN -amount ELSE amount END AS delta
 FROM transactions
 UNION ALL
 SELECT user_id, from_wallet_id, 'transfer_out', id, occurred_on, created_at, note, -amount FROM wallet_transfers
@@ -411,15 +415,15 @@ SELECT w.user_id, w.id AS wallet_id,
        w.initial_balance + COALESCE((SELECT sum(m.delta) FROM wallet_movements m WHERE m.wallet_id = w.id), 0) AS balance
 FROM wallets w;
 
--- What the transaction list shows: income, expenses and transfers. A transfer has a
+-- What the transaction list shows: income, expenses, refunds and transfers. A transfer has a
 -- second wallet and never counts as income or spending.
 CREATE VIEW activity_entries AS
 SELECT user_id, id, kind, amount, formula, note, wallet_id, NULL::uuid AS to_wallet_id, category_id,
-       occurred_on, recurring_rule_id, created_at
+       occurred_on, recurring_rule_id, created_at, effective_month
 FROM transactions
 UNION ALL
 SELECT user_id, id, 'transfer', amount, NULL, note, from_wallet_id, to_wallet_id, NULL,
-       occurred_on, NULL, created_at
+       occurred_on, NULL, created_at, NULL::date
 FROM wallet_transfers;
 
 -- Positive: the person owes the user. Negative: the user owes the person.

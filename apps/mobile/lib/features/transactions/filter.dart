@@ -254,6 +254,7 @@ class _FilterPageState extends FormState<FilterPage> {
     final kinds = switch (_kind) {
       null => ['expense', 'income'],
       'transfer' => const <String>[],
+      'refund' => ['expense'],
       final kind => [kind],
     };
     final categories = [for (final kind in kinds) ...ref.watch(categoriesNowProvider(kind))];
@@ -315,7 +316,7 @@ class _FilterPageState extends FormState<FilterPage> {
         TileGrid(
           columns: 2,
           children: [
-            for (final (value, label) in [(null, l.t('common.all')), ...kindOptions(l), ('transfer', l.t('common.transfer'))])
+            for (final (value, label) in [(null, l.t('common.all')), ...kindOptions(l), ('refund', l.t('common.refund')), ('transfer', l.t('common.transfer'))])
               ChoiceChipBox(
                 selected: _kind == value,
                 onTap: () => setState(() {

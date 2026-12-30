@@ -49,7 +49,7 @@ export interface WalletDetail extends Wallet {
 
 export interface Movement {
   source:
-    | Kind | 'transfer_out' | 'transfer_in' | 'adjustment'
+    | Kind | 'refund' | 'transfer_out' | 'transfer_in' | 'adjustment'
     | 'debt_gave' | 'debt_received'
   source_id: string
   occurred_on: Day
@@ -107,7 +107,7 @@ export interface CategoryTotal {
 export interface Transaction {
   id: string
   /** A transfer moves money from wallet_id to to_wallet_id and has no category. */
-  kind: Kind | 'transfer'
+  kind: Kind | 'refund' | 'transfer'
   amount: Amount
   formula: string | null
   note: string
@@ -124,6 +124,7 @@ export interface Transaction {
   category_icon: string | null
   category_color: string | null
   occurred_on: Day
+  effective_month: Month | null
   created_at: string
 }
 
@@ -202,6 +203,7 @@ export interface RecurringRule extends Schedule {
   wallet_id: string | null
   wallet_name: string | null
   next_run_on: Day
+  run_time: string
   is_active: boolean
 }
 

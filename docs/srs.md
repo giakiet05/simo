@@ -89,6 +89,7 @@ Chỉ có một vai trò: **người dùng cá nhân**, chỉ thấy dữ liệu
 | Khoản | Đổi số dư ví | Tính vào thu chi |
 |---|---|---|
 | Thu nhập, chi tiêu | Có | Có |
+| Hoàn tiền (trả hàng) | Có (cộng ví) | Có (trừ ngược vào chi tiêu & hạn mức của tháng áp dụng, không cộng thu) |
 | Chuyển tiền giữa các ví | Có | Không |
 | Đưa, nhận tiền trong sổ nợ | Có, trừ khi chọn "Không qua ví" | Không |
 | Điều chỉnh số dư | Có | Không |
@@ -168,7 +169,7 @@ Cột **Màn hình** ghi tên tệp trong `design/canvas/`, bỏ đuôi `.dc.htm
 
 | Mã | Yêu cầu | Màn hình | Nguồn |
 |---|---|---|---|
-| FR-TXN-01 | Thêm khoản thu hoặc chi: số tiền, danh mục, ví, ngày, nội dung (tùy chọn). Có nút nhanh Hôm nay, Hôm qua, 2 ngày trước. | Them, WebThem | Cũ |
+| FR-TXN-01 | Thêm khoản thu, chi hoặc hoàn tiền: số tiền, danh mục (hoàn tiền dùng danh mục chi và có thể chọn tháng áp dụng để trừ vào tháng đã mua), ví, ngày, nội dung (tùy chọn). Có nút nhanh Hôm nay, Hôm qua, 2 ngày trước. | Them, WebThem | Cũ |
 | FR-TXN-02 | Bàn phím kiểu máy tính, cộng trừ nhân chia ngay trong ô số tiền. Lưu cả phép tính đã nhập. | Them | Cũ |
 | FR-TXN-03 | Mở màn thêm bằng nút nổi trên điện thoại, nút "Thêm giao dịch" trên web. Mở từ chi tiết ví hoặc chi tiết danh mục thì chọn sẵn ví hoặc danh mục đó, vẫn đổi được. | Home3, GiaoDich | Cũ |
 | FR-TXN-04 | "Lưu và thêm tiếp" để ghi nhiều khoản liền nhau. | Them, WebThem | Mới |
@@ -228,7 +229,7 @@ Cột **Màn hình** ghi tên tệp trong `design/canvas/`, bỏ đuôi `.dc.htm
 | FR-REC-01 | Thêm, sửa, xóa khoản thu hoặc chi định kỳ: tên, số tiền, danh mục, ví. | TaoDinhKy, WebDinhKyForm | Cũ |
 | FR-REC-02 | Lặp theo ngày, tuần, tháng, năm, có khoảng cách giữa các lần. Lặp ngày hoặc tuần thì chọn được từng thứ như báo thức, có sẵn "Mỗi ngày", "T2 đến T6", "Cuối tuần". | TaoDinhKy, TaoDinhKyNgay | Cũ |
 | FR-REC-03 | Bật và tắt từng khoản ngay trong danh sách. | DinhKy, WebDinhKy | Cũ |
-| FR-REC-04 | Server tự tạo giao dịch khi tới ngày, kể cả khi không ai mở app. Nội dung luôn là "Định kỳ:" kèm tên khoản, ví dụ "Định kỳ: Tiền nhà"; "Chạy ngay" cũng vậy. | | Đổi |
+| FR-REC-04 | Server tự tạo giao dịch khi tới ngày và giờ đã đặt (`run_time`, mặc định `00:00`, chọn được cả giờ và phút), kể cả khi không ai mở app. Nội dung luôn là "Định kỳ:" kèm tên khoản, ví dụ "Định kỳ: Tiền nhà"; "Chạy ngay" cũng vậy. | | Đổi |
 | FR-REC-05 | "Chạy ngay" để tạo giao dịch lập tức. | TaoDinhKy, WebDinhKyForm | Cũ |
 | FR-REC-06 | Hiện lần chạy tới và tổng sắp chi trong 30 ngày. | DinhKy, WebDinhKy | Đổi |
 | FR-REC-07 | Soát khoản chi trả đều, tổng mỗi năm, đổi giá, thêm định kỳ hoặc bỏ qua (chi tiết ở [regular-payments.md](regular-payments.md)). | TraDeuDinhKy, TraDeuDanhSach, WebTraDeu | Mới |

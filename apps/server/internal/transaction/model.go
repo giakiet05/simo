@@ -20,55 +20,62 @@ const (
 // created and changed by the wallet module.
 const Transfer = "transfer"
 
+// Refund is a returned purchase that adds money back to a wallet and reduces spending
+// of its effective month without counting as income.
+const Refund = "refund"
+
 // Transaction is one income, expense or transfer with the names needed to show it. The
 // wallet may be archived, so clients must not look names up in the active list. Only a
 // transfer, found in lists, has a ToWallet: the money leaves Wallet and arrives there.
 type Transaction struct {
-	ID              uuid.UUID     `json:"id"`
-	Kind            string        `json:"kind"`
-	Amount          money.Amount  `json:"amount"`
-	Formula         *string       `json:"formula"`
-	Note            string        `json:"note"`
-	WalletID        uuid.UUID     `json:"wallet_id"`
-	WalletName      string        `json:"wallet_name"`
-	WalletIcon      string        `json:"wallet_icon"`
-	WalletColor     string        `json:"wallet_color"`
-	ToWalletID      *uuid.UUID    `json:"to_wallet_id"`
-	ToWalletName    *string       `json:"to_wallet_name"`
-	ToWalletIcon    *string       `json:"to_wallet_icon"`
-	ToWalletColor   *string       `json:"to_wallet_color"`
-	CategoryID      *uuid.UUID    `json:"category_id"`
-	CategoryName    *string       `json:"category_name"`
-	CategoryIcon    *string       `json:"category_icon"`
-	CategoryColor   *string       `json:"category_color"`
-	OccurredOn      calendar.Date `json:"occurred_on"`
-	RecurringRuleID *uuid.UUID    `json:"recurring_rule_id"`
-	CreatedAt       time.Time     `json:"created_at"`
+	ID              uuid.UUID       `json:"id"`
+	Kind            string          `json:"kind"`
+	Amount          money.Amount    `json:"amount"`
+	Formula         *string         `json:"formula"`
+	Note            string          `json:"note"`
+	WalletID        uuid.UUID       `json:"wallet_id"`
+	WalletName      string          `json:"wallet_name"`
+	WalletIcon      string          `json:"wallet_icon"`
+	WalletColor     string          `json:"wallet_color"`
+	ToWalletID      *uuid.UUID      `json:"to_wallet_id"`
+	ToWalletName    *string         `json:"to_wallet_name"`
+	ToWalletIcon    *string         `json:"to_wallet_icon"`
+	ToWalletColor   *string         `json:"to_wallet_color"`
+	CategoryID      *uuid.UUID      `json:"category_id"`
+	CategoryName    *string         `json:"category_name"`
+	CategoryIcon    *string         `json:"category_icon"`
+	CategoryColor   *string         `json:"category_color"`
+	OccurredOn      calendar.Date   `json:"occurred_on"`
+	EffectiveMonth  *calendar.Month `json:"effective_month"`
+	RecurringRuleID *uuid.UUID      `json:"recurring_rule_id"`
+	CreatedAt       time.Time       `json:"created_at"`
 }
 
 // New is the input of Create. A missing wallet means the default one, a missing date
 // means today.
 type New struct {
-	ID              *uuid.UUID     `json:"id"`
-	Kind            string         `json:"kind"`
-	Amount          money.Amount   `json:"amount"`
-	Formula         *string        `json:"formula"`
-	Note            string         `json:"note"`
-	WalletID        *uuid.UUID     `json:"wallet_id"`
-	CategoryID      *uuid.UUID     `json:"category_id"`
-	OccurredOn      *calendar.Date `json:"occurred_on"`
-	RecurringRuleID *uuid.UUID     `json:"-"`
+	ID              *uuid.UUID      `json:"id"`
+	Kind            string          `json:"kind"`
+	Amount          money.Amount    `json:"amount"`
+	Formula         *string         `json:"formula"`
+	Note            string          `json:"note"`
+	WalletID        *uuid.UUID      `json:"wallet_id"`
+	CategoryID      *uuid.UUID      `json:"category_id"`
+	OccurredOn      *calendar.Date  `json:"occurred_on"`
+	EffectiveMonth  *calendar.Month `json:"effective_month"`
+	RecurringRuleID *uuid.UUID      `json:"-"`
 }
 
 // Patch is a partial update.
 type Patch struct {
-	Kind       opt.Field[string]        `json:"kind"`
-	Amount     opt.Field[money.Amount]  `json:"amount"`
-	Formula    opt.Field[string]        `json:"formula"`
-	Note       opt.Field[string]        `json:"note"`
-	WalletID   opt.Field[uuid.UUID]     `json:"wallet_id"`
-	CategoryID opt.Field[uuid.UUID]     `json:"category_id"`
-	OccurredOn opt.Field[calendar.Date] `json:"occurred_on"`
+	Kind           opt.Field[string]         `json:"kind"`
+	Amount         opt.Field[money.Amount]   `json:"amount"`
+	Formula        opt.Field[string]         `json:"formula"`
+	Note           opt.Field[string]         `json:"note"`
+	WalletID       opt.Field[uuid.UUID]      `json:"wallet_id"`
+	CategoryID     opt.Field[uuid.UUID]      `json:"category_id"`
+	OccurredOn     opt.Field[calendar.Date]  `json:"occurred_on"`
+	EffectiveMonth opt.Field[calendar.Month] `json:"effective_month"`
 }
 
 // BulkUpdate applies the same change to many transactions.

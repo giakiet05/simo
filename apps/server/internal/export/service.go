@@ -53,18 +53,18 @@ type report struct {
 // words are the texts of a report in the user's language.
 type words struct {
 	title, period, date, kind, note, category, wallet, amount string
-	income, expense, net, none, summary, entries              string
+	income, expense, refund, net, none, summary, entries      string
 }
 
 var languages = map[string]words{
 	"vi": {
 		title: "Báo cáo thu chi", period: "Từ %s đến %s", date: "Ngày", kind: "Loại", note: "Nội dung", category: "Danh mục",
-		wallet: "Ví", amount: "Số tiền", income: "Thu", expense: "Chi", net: "Còn lại",
+		wallet: "Ví", amount: "Số tiền", income: "Thu", expense: "Chi", refund: "Hoàn tiền", net: "Còn lại",
 		none: "Chưa phân loại", summary: "Tổng hợp", entries: "Giao dịch",
 	},
 	"en": {
 		title: "Income and expenses", period: "From %s to %s", date: "Date", kind: "Type", note: "Description", category: "Category",
-		wallet: "Wallet", amount: "Amount", income: "Income", expense: "Expense", net: "Net",
+		wallet: "Wallet", amount: "Amount", income: "Income", expense: "Expense", refund: "Refund", net: "Net",
 		none: "Uncategorized", summary: "Summary", entries: "Entries",
 	},
 }
@@ -132,9 +132,12 @@ func newReport(rows []row, request Request, a actor.Actor) report {
 		result.to = *request.To
 	}
 	for _, item := range rows {
-		if item.Kind == "income" {
+		switch item.Kind {
+		case "income":
 			result.income += item.Amount
-		} else {
+		case "refund":
+			result.expense -= item.Amount
+		default:
 			result.expense += item.Amount
 		}
 	}
@@ -142,10 +145,14 @@ func newReport(rows []row, request Request, a actor.Actor) report {
 }
 
 func (r report) kind(item row) string {
-	if item.Kind == "income" {
+	switch item.Kind {
+	case "income":
 		return r.words.income
+	case "refund":
+		return r.words.refund
+	default:
+		return r.words.expense
 	}
-	return r.words.expense
 }
 
 func (r report) category(item row) string {
@@ -171,14 +178,24 @@ func (r report) totals() []categoryTotal {
 	index := map[[2]string]int{}
 	var result []categoryTotal
 	for _, item := range r.rows {
-		key := [2]string{item.Kind, r.category(item)}
+		groupKind := item.Kind
+		delta := item.Amount
+		if item.Kind == "refund" {
+			groupKind = "expense"
+			delta = -item.Amount
+		}
+		key := [2]string{groupKind, r.category(item)}
 		position, found := index[key]
 		if !found {
 			position = len(result)
 			index[key] = position
-			result = append(result, categoryTotal{kind: r.kind(item), name: key[1]})
+			label := r.words.expense
+			if groupKind == "income" {
+				label = r.words.income
+			}
+			result = append(result, categoryTotal{kind: label, name: key[1]})
 		}
-		result[position].amount += item.Amount
+		result[position].amount += delta
 	}
 	slices.SortStableFunc(result, func(x, y categoryTotal) int {
 		if x.kind != y.kind {

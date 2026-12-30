@@ -18,7 +18,7 @@ import (
 
 const columnsSQL = `SELECT t.id, t.kind, t.amount, t.formula, t.note, t.wallet_id, w.name AS wallet_name, w.icon AS wallet_icon,
 	w.color AS wallet_color, t.to_wallet_id, d.name AS to_wallet_name, d.icon AS to_wallet_icon, d.color AS to_wallet_color, t.category_id, c.name AS category_name, c.icon AS category_icon, c.color AS category_color,
-	t.occurred_on, t.recurring_rule_id, t.created_at`
+	t.occurred_on, t.effective_month, t.recurring_rule_id, t.created_at`
 
 const fromSQL = ` FROM activity_entries t JOIN wallets w ON w.id = t.wallet_id
 	LEFT JOIN wallets d ON d.id = t.to_wallet_id LEFT JOIN categories c ON c.id = t.category_id`
@@ -139,21 +139,26 @@ func (s *Service) summarize(ctx context.Context, a actor.Actor, filter Filter) (
 	where := filter.build(a)
 	return postgres.One[Summary](ctx, s.pool, `SELECT count(*) AS count,
 		COALESCE(sum(t.amount) FILTER (WHERE t.kind = 'income'), 0) AS income,
-		COALESCE(sum(t.amount) FILTER (WHERE t.kind = 'expense'), 0) AS expense`+fromSQL+where.where(), where.args...)
+		COALESCE(sum(t.amount) FILTER (WHERE t.kind = 'expense'), 0)
+			- COALESCE(sum(t.amount) FILTER (WHERE t.kind = 'refund'), 0) AS expense`+fromSQL+where.where(), where.args...)
 }
 
 // monthTotals totals every month of the years on the page over the whole result, newest
 // first, so a month or year split between two pages still shows its full total.
+// Refunds reduce the expense of their effective month rather than the month money returned.
 func (s *Service) monthTotals(ctx context.Context, a actor.Actor, filter Filter, items []Transaction) ([]MonthTotal, error) {
 	oldest, newest := items[0].OccurredOn.Year(), items[0].OccurredOn.Year()
 	for _, item := range items {
 		oldest, newest = min(oldest, item.OccurredOn.Year()), max(newest, item.OccurredOn.Year())
 	}
 	where := filter.build(a)
-	where.add("t.occurred_on BETWEEN %s AND %s", calendar.NewDate(oldest, time.January, 1), calendar.NewDate(newest, time.December, 31))
-	return postgres.All[MonthTotal](ctx, s.pool, `SELECT date_trunc('month', t.occurred_on::timestamp)::date AS month,
+	first := calendar.NewDate(oldest, time.January, 1)
+	last := calendar.NewDate(newest, time.December, 31)
+	where.add("COALESCE(t.effective_month, date_trunc('month', t.occurred_on::timestamp)::date) BETWEEN %s AND %s", first, last)
+	return postgres.All[MonthTotal](ctx, s.pool, `SELECT COALESCE(t.effective_month, date_trunc('month', t.occurred_on::timestamp)::date) AS month,
 		COALESCE(sum(t.amount) FILTER (WHERE t.kind = 'income'), 0) AS income,
-		COALESCE(sum(t.amount) FILTER (WHERE t.kind = 'expense'), 0) AS expense`+
+		COALESCE(sum(t.amount) FILTER (WHERE t.kind = 'expense'), 0)
+			- COALESCE(sum(t.amount) FILTER (WHERE t.kind = 'refund'), 0) AS expense`+
 		fromSQL+where.where()+` GROUP BY 1 ORDER BY 1 DESC`, where.args...)
 }
 

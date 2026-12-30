@@ -10,11 +10,27 @@ import (
 
 // Frequencies of a schedule.
 const (
-	Daily   = "day"
-	Weekly  = "week"
-	Monthly = "month"
-	Yearly  = "year"
+	Daily          = "day"
+	Weekly         = "week"
+	Monthly        = "month"
+	Yearly         = "year"
+	DefaultRunTime = "00:00"
 )
+
+// ValidRunTime reports whether value is a 24-hour HH:MM clock string.
+func ValidRunTime(value string) bool {
+	if len(value) != 5 || value[2] != ':' {
+		return false
+	}
+	for _, index := range []int{0, 1, 3, 4} {
+		if value[index] < '0' || value[index] > '9' {
+			return false
+		}
+	}
+	hour := int(value[0]-'0')*10 + int(value[1]-'0')
+	minute := int(value[3]-'0')*10 + int(value[4]-'0')
+	return hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59
+}
 
 // Schedule says on which days a rule runs.
 type Schedule struct {
