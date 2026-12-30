@@ -46,7 +46,7 @@ export function OverviewPage({ profile }: { profile: Profile }) {
         <div className="flex flex-wrap items-center gap-2">
           {!starting && overview.data && overview.data.quick_entries.length > 0 && (
             <div className="hidden md:block">
-              <QuickChips entries={overview.data.quick_entries} />
+              <QuickChips entries={overview.data.quick_entries} hidden={hidden} />
             </div>
           )}
           <IconButton
@@ -61,7 +61,7 @@ export function OverviewPage({ profile }: { profile: Profile }) {
       </header>
       {!starting && overview.data && overview.data.quick_entries.length > 0 && (
         <div className="md:hidden">
-          <QuickChips entries={overview.data.quick_entries} />
+          <QuickChips entries={overview.data.quick_entries} hidden={hidden} />
         </div>
       )}
       <Load query={overview} heights={[92, 360]}>
@@ -120,7 +120,7 @@ function KpiRow({ data, hidden }: { data: Overview; hidden: boolean }) {
 }
 
 /** Compact quick-entry chips shown inline in the overview toolbar. */
-function QuickChips({ entries }: { entries: QuickEntry[] }) {
+function QuickChips({ entries, hidden }: { entries: QuickEntry[]; hidden: boolean }) {
   const { t, brief, money } = useLocale()
   const { run } = useAction()
   const [busy, setBusy] = useState<string | null>(null)
@@ -142,7 +142,7 @@ function QuickChips({ entries }: { entries: QuickEntry[] }) {
         >
           <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: entry.category_color ?? '#0b6f67' }} />
           <span className="max-w-28 truncate">{entry.name}</span>
-          <span className="text-muted">{brief(entry.amount)}</span>
+          <span className="text-muted">{hidden ? dots : brief(entry.amount)}</span>
         </button>
       ))}
     </div>
@@ -178,7 +178,7 @@ function Panels({ data, month, hidden, goals, rules, days }: PanelsProps) {
         </div>
         <div className="rounded-2xl border border-line bg-white p-4">
           <PanelTitle title={t('home.byCategory')} to="/stats" />
-          {data.categories.length > 0 ? <CategoryBars items={data.categories} onPick={(id) => navigate(`/categories/${id}`)} /> : <Empty text={t('home.noSpending')} />}
+          {data.categories.length > 0 ? <CategoryBars items={data.categories} hidden={hidden} onPick={(id) => navigate(`/categories/${id}`)} /> : <Empty text={t('home.noSpending')} />}
         </div>
       </div>
 
@@ -188,7 +188,7 @@ function Panels({ data, month, hidden, goals, rules, days }: PanelsProps) {
           <PanelTitle title={t('home.recent')} to="/transactions" />
           {data.recent_transactions.length > 0 ? (
             <div className="-mx-2 max-h-[420px] overflow-x-hidden overflow-y-auto px-2">
-              <TransactionRows items={data.recent_transactions} />
+              <TransactionRows items={data.recent_transactions} hidden={hidden} />
             </div>
           ) : (
             <Empty text={t('home.noSpending')} />
@@ -231,8 +231,8 @@ function Panels({ data, month, hidden, goals, rules, days }: PanelsProps) {
                   icon={<Tile icon={rule.category_icon} color={rule.category_color} size={32} />}
                   title={rule.name}
                   detail={rule.run_time && rule.run_time !== '00:00' ? `${soon(rule.next_run_on)} · ${rule.run_time}` : soon(rule.next_run_on)}
-                  amount={flow(rule.kind, rule.amount)}
-                  amountClass={kindClass(rule.kind)}
+                  amount={show(flow(rule.kind, rule.amount))}
+                  amountClass={hidden ? '' : kindClass(rule.kind)}
                 />
               ))}
             </div>

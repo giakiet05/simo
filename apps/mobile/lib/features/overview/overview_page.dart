@@ -344,7 +344,7 @@ class _Content extends ConsumerWidget {
             else
               CategoryBars([
                 for (final item in data.categories) barOf(item),
-              ], onPick: (id) => openPage<void>(context, CategoryPage(id, month: month))),
+              ], hidden: hidden, onPick: (id) => openPage<void>(context, CategoryPage(id, month: month))),
           ],
         ),
         const SizedBox(height: 10),

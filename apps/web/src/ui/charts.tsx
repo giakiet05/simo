@@ -8,22 +8,27 @@ import { useDragScroll, useSwipe } from './drag.ts'
 import { Tile } from './Glyph.tsx'
 import { LimitUse } from './limit.tsx'
 
+const hiddenAmount = '••••••'
+
 interface MeterProps {
   name: string
   total: string
   limit?: string | null
   /** The amount that fills the whole width. */
   scale: number
+  /** Masks money amounts while keeping the bar and limit percentage visible. */
+  hidden?: boolean
 }
 
 /** Spending of one category: its amount on a shared scale, then how much of its own limit is used. */
-export function CategoryMeter({ name, total, limit, scale }: MeterProps) {
+export function CategoryMeter({ name, total, limit, scale, hidden = false }: MeterProps) {
   const { money } = useLocale()
+  const amountText = hidden ? hiddenAmount : money(total)
   return (
     <span className="flex min-w-0 flex-1 flex-col gap-1.5 text-sm leading-snug">
-      <span className="flex justify-between gap-2 font-medium"><span className="truncate">{name}</span><span className={`whitespace-nowrap ${amountSize(money(total))}`}>{money(total)}</span></span>
+      <span className="flex justify-between gap-2 font-medium"><span className="truncate">{name}</span><span className={`whitespace-nowrap ${hidden ? '' : amountSize(amountText)}`}>{amountText}</span></span>
       <span className="block h-2.5 rounded-full bg-brand" style={{ width: `${(Number(total) / Math.max(1, scale)) * 100}%`, minWidth: Number(total) > 0 ? 10 : 0 }} />
-      {limit && <LimitUse total={total} limit={limit} />}
+      {limit && <LimitUse total={total} limit={limit} hidden={hidden} />}
     </span>
   )
 }
@@ -32,7 +37,7 @@ export function CategoryMeter({ name, total, limit, scale }: MeterProps) {
 export const UNCATEGORIZED = 'none'
 
 /** Categories by spending. The largest one fills the width. */
-export function CategoryBars({ items, onPick }: { items: CategoryTotal[]; onPick?: (id: string) => void }) {
+export function CategoryBars({ items, hidden = false, onPick }: { items: CategoryTotal[]; hidden?: boolean; onPick?: (id: string) => void }) {
   const { t } = useLocale()
   const scale = Math.max(...items.map((item) => Number(item.total)))
   return (
@@ -42,7 +47,7 @@ export function CategoryBars({ items, onPick }: { items: CategoryTotal[]; onPick
         const content = (
           <>
             <Tile icon={item.icon} color={item.color} />
-            <CategoryMeter name={item.name ?? t('common.uncategorized')} total={item.total} limit={item.limit} scale={scale} />
+            <CategoryMeter name={item.name ?? t('common.uncategorized')} total={item.total} limit={item.limit} scale={scale} hidden={hidden} />
           </>
         )
         const layout = 'flex items-start gap-3.5 py-2.5 text-left'

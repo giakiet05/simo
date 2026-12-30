@@ -9,7 +9,7 @@ import 'theme.dart';
 /// How much of a monthly limit is used: a bar over the words. Every screen shows a limit this way.
 class LimitUse extends ConsumerWidget {
   /// Creates the bar. [onHeader] is the larger look on the teal header.
-  const LimitUse({required this.total, required this.limit, this.onHeader = false, super.key});
+  const LimitUse({required this.total, required this.limit, this.onHeader = false, this.hidden = false, super.key});
 
   /// Money spent this month.
   final double total;
@@ -19,6 +19,11 @@ class LimitUse extends ConsumerWidget {
 
   /// White words, so only the bar tells how close the limit is.
   final bool onHeader;
+
+  /// Masks money amounts while keeping the bar and percentage visible.
+  final bool hidden;
+
+  static const _hiddenAmount = '••••••';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -30,7 +35,7 @@ class LimitUse extends ConsumerWidget {
       LimitState.over => (onHeader ? Palette.overOnBrand : Palette.expense, Palette.lossInk),
     };
     final style = onHeader ? const TextStyle(fontSize: 13.5) : Styles.small.copyWith(color: ink);
-    final amount = l.compact(limit);
+    final amount = hidden ? _hiddenAmount : l.compact(limit);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -40,7 +45,7 @@ class LimitUse extends ConsumerWidget {
           children: [
             Expanded(
               child: Text(
-                over > 0 ? l.t('limit.over', {'amount': amount, 'over': l.money(over)}) : l.t('limit.text', {'amount': amount}),
+                over > 0 ? l.t('limit.over', {'amount': amount, 'over': hidden ? _hiddenAmount : l.money(over)}) : l.t('limit.text', {'amount': amount}),
                 style: style,
               ),
             ),
