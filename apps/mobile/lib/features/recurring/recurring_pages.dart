@@ -299,9 +299,30 @@ class _RecurringFormState extends FormState<RecurringForm> {
   }
 
   Future<void> _runNow() async {
+    final saved = _saved;
+    if (saved == null) return;
+    final nextAfter = saved.isActive ? scheduleOf(saved).nextAfterManualRun(saved.nextRunOn, l.today) : saved.nextRunOn;
+    final text = !saved.isActive
+        ? l.t('recurring.runNowOff', {'amount': l.money(saved.amount)})
+        : nextAfter != saved.nextRunOn
+            ? l.t('recurring.runNowMove', {
+                'amount': l.money(saved.amount),
+                'oldDate': l.dayTitle(saved.nextRunOn),
+                'newDate': l.dayTitle(nextAfter),
+              })
+            : l.t('recurring.runNowKeep', {'amount': l.money(saved.amount), 'oldDate': l.dayTitle(saved.nextRunOn)});
+    final sure = await askSure(
+      context,
+      title: l.t('recurring.runNowAsk', {'name': saved.name}),
+      text: text,
+      yes: l.t('recurring.runNow'),
+      no: l.t('common.cancel'),
+      danger: false,
+    );
+    if (!sure) return;
     final reply = await changes.run(
-      (api) => api.post('/recurring-rules/${_saved!.id}/run', {'transaction_id': id}),
-      done: (data) => l.t('recurring.ran', {'name': _saved!.name, 'amount': l.money((data as Json)['amount'] as String)}),
+      (api) => api.post('/recurring-rules/${saved.id}/run', {'transaction_id': id}),
+      done: (data) => l.t('recurring.ran', {'name': saved.name, 'amount': l.money((data as Json)['amount'] as String)}),
     );
     if (reply != null) close();
   }

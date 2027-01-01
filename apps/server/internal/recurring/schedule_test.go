@@ -62,6 +62,35 @@ func TestCatchUpKeepsRhythm(t *testing.T) {
 	assert.Equal(t, "2026-12-30", everyTwoWeeks.CatchUp(date(t, "2026-12-30"), date(t, "2026-12-25")).String())
 }
 
+func TestNextAfterManualRun(t *testing.T) {
+	monthly1 := Schedule{Frequency: Monthly, Every: 1, MonthDay: day(1)}
+	monthly2 := Schedule{Frequency: Monthly, Every: 1, MonthDay: day(2)}
+	everyTwoMonths := Schedule{Frequency: Monthly, Every: 2, MonthDay: day(15)}
+	yearly := Schedule{Frequency: Yearly, Every: 1, MonthDay: day(15)}
+	weeklyFri := Schedule{Frequency: Weekly, Every: 1, Weekdays: []int16{5}}
+	weeklyMWF := Schedule{Frequency: Weekly, Every: 1, Weekdays: []int16{1, 3, 5}}
+	daily := Schedule{Frequency: Daily, Every: 1}
+
+	// Monthly day 1, run on Dec 31 -> different month, keep Jan 1.
+	assert.Equal(t, "2027-01-01", monthly1.NextAfterManualRun(date(t, "2027-01-01"), date(t, "2026-12-31")).String())
+	// Monthly day 2, run on Jan 1 -> same month, advance to Feb 2.
+	assert.Equal(t, "2027-02-02", monthly2.NextAfterManualRun(date(t, "2027-01-02"), date(t, "2027-01-01")).String())
+	// Option A: second click in Jan (Jan 5) when next is already Feb 2 -> keep Feb 2.
+	assert.Equal(t, "2027-02-02", monthly2.NextAfterManualRun(date(t, "2027-02-02"), date(t, "2027-01-05")).String())
+	// Every 2 months: same month advances by 2 months.
+	assert.Equal(t, "2027-03-15", everyTwoMonths.NextAfterManualRun(date(t, "2027-01-15"), date(t, "2027-01-10")).String())
+	// Yearly: same year advances; previous year keeps.
+	assert.Equal(t, "2028-06-15", yearly.NextAfterManualRun(date(t, "2027-06-15"), date(t, "2027-01-01")).String())
+	assert.Equal(t, "2027-01-01", yearly.NextAfterManualRun(date(t, "2027-01-01"), date(t, "2026-12-31")).String())
+	// Weekly: same ISO week advances; previous ISO week keeps.
+	assert.Equal(t, "2027-01-15", weeklyFri.NextAfterManualRun(date(t, "2027-01-08"), date(t, "2027-01-04")).String())
+	assert.Equal(t, "2027-01-04", weeklyMWF.NextAfterManualRun(date(t, "2027-01-04"), date(t, "2027-01-03")).String())
+	assert.Equal(t, "2027-01-08", weeklyMWF.NextAfterManualRun(date(t, "2027-01-06"), date(t, "2027-01-05")).String())
+	// Daily: same day advances; second click keeps tomorrow.
+	assert.Equal(t, "2027-01-02", daily.NextAfterManualRun(date(t, "2027-01-01"), date(t, "2027-01-01")).String())
+	assert.Equal(t, "2027-01-02", daily.NextAfterManualRun(date(t, "2027-01-02"), date(t, "2027-01-01")).String())
+}
+
 func TestScheduleRejectsContradictions(t *testing.T) {
 	for name, schedule := range map[string]Schedule{
 		"unknown frequency":      {Frequency: "hour", Every: 1},

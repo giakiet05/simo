@@ -8,7 +8,7 @@ import { useAction } from '../../lib/action.ts'
 import { amountSize, kindClass } from '../../lib/color.ts'
 import { addDays, weekday } from '../../lib/dates.ts'
 import { useLocale, type TextKey } from '../../lib/locale.ts'
-import { allWeekdays, describeSchedule, type Frequency, type Schedule } from '../../lib/schedule.ts'
+import { allWeekdays, describeSchedule, nextAfterManualRun, type Frequency, type Schedule } from '../../lib/schedule.ts'
 import { newId } from '../../lib/uuid.ts'
 import { ask } from '../../ui/confirm.ts'
 import { Button, Hero, Segmented, Stepper, Switch } from '../../ui/controls.tsx'
@@ -200,6 +200,19 @@ function RuleForm({ rule, draft, onClose }: { rule?: RecurringRule; draft?: Regu
   }
   const runNow = async () => {
     if (!rule) return
+    const nextAfter = rule.is_active ? nextAfterManualRun(rule, rule.next_run_on, today) : rule.next_run_on
+    const text = !rule.is_active
+      ? t('recurring.runNowOff', { amount: money(rule.amount) })
+      : nextAfter !== rule.next_run_on
+        ? t('recurring.runNowMove', { amount: money(rule.amount), oldDate: dayTitle(rule.next_run_on), newDate: dayTitle(nextAfter) })
+        : t('recurring.runNowKeep', { amount: money(rule.amount), oldDate: dayTitle(rule.next_run_on) })
+    const agreed = await ask({
+      title: t('recurring.runNowAsk', { name: rule.name }),
+      text,
+      yes: t('recurring.runNow'),
+      no: t('common.cancel'),
+    })
+    if (!agreed) return
     const done = (data: Transaction) => t('recurring.ran', { name: rule.name, amount: money(data.amount) })
     if (await run(() => api.post<Transaction>(`/recurring-rules/${rule.id}/run`, { transaction_id: id }), { done })) onClose()
   }

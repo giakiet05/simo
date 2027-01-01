@@ -222,6 +222,25 @@ void main() {
     expect(File('pubspec.yaml').readAsStringSync(), contains('version: ${Config.version}+'));
   });
 
+  group('schedule nextAfterManualRun', () {
+    test('advances only when running inside the same period (Option A)', () {
+      const monthly1 = Schedule(frequency: 'month', monthDay: 1);
+      const monthly2 = Schedule(frequency: 'month', monthDay: 2);
+      const weeklyFri = Schedule(frequency: 'week', weekdays: [5]);
+      const weeklyMwf = Schedule(frequency: 'week', weekdays: [1, 3, 5]);
+      const yearly = Schedule(frequency: 'year', monthDay: 15);
+      const daily = Schedule(frequency: 'day');
+
+      expect(monthly1.nextAfterManualRun('2027-01-01', '2026-12-31'), '2027-01-01');
+      expect(monthly2.nextAfterManualRun('2027-01-02', '2027-01-01'), '2027-02-02');
+      expect(monthly2.nextAfterManualRun('2027-02-02', '2027-01-05'), '2027-02-02');
+      expect(weeklyFri.nextAfterManualRun('2027-01-08', '2027-01-04'), '2027-01-15');
+      expect(weeklyMwf.nextAfterManualRun('2027-01-04', '2027-01-03'), '2027-01-04');
+      expect(yearly.nextAfterManualRun('2027-06-15', '2027-01-01'), '2028-06-15');
+      expect(daily.nextAfterManualRun('2027-01-01', '2027-01-01'), '2027-01-02');
+    });
+  });
+
   group('in-app update helpers', () {
     test('compares semantic versions with or without leading v', () {
       expect(isNewerVersion('0.1.7', '0.1.6'), isTrue);

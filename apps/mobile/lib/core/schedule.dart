@@ -1,3 +1,6 @@
+import 'dart:math';
+
+import 'days.dart';
 import 'l10n.dart';
 
 /// Every ISO weekday.
@@ -57,4 +60,51 @@ class Schedule {
     }
     return l.t('freq.onDays', {'days': names});
   }
+
+  static String _clampDay(String month, int day) {
+    final last = int.parse(monthRange(month).to.substring(8));
+    return '$month-${min(day, last).toString().padLeft(2, '0')}';
+  }
+
+  /// Returns the run after [date] on this schedule.
+  String nextRun(String date) {
+    final step = every < 1 ? 1 : every;
+    final days = weekdays ?? const [];
+    final day = monthDay ?? int.parse(date.substring(8));
+    switch (frequency) {
+      case 'month':
+        return _clampDay(addMonths(monthOf(date), step), day);
+      case 'year':
+        return _clampDay(addMonths(monthOf(date), 12 * step), day);
+      case 'week':
+        if (days.isEmpty) return addDays(date, 7 * step);
+        for (var cursor = addDays(date, 1); weekday(cursor) != 1; cursor = addDays(cursor, 1)) {
+          if (days.contains(weekday(cursor))) return cursor;
+        }
+        var next = addDays(date, 1 - weekday(date) + 7 * step);
+        while (!days.contains(weekday(next))) {
+          next = addDays(next, 1);
+        }
+        return next;
+      default:
+        if (days.isEmpty) return addDays(date, step);
+        var next = addDays(date, 1);
+        while (!days.contains(weekday(next))) {
+          next = addDays(next, 1);
+        }
+        return next;
+    }
+  }
+
+  /// Reports whether [a] and [b] fall in the same period of this schedule.
+  bool samePeriod(String a, String b) => switch (frequency) {
+    'month' => monthOf(a) == monthOf(b),
+    'year' => a.substring(0, 4) == b.substring(0, 4),
+    'week' => addDays(a, 1 - weekday(a)) == addDays(b, 1 - weekday(b)),
+    _ => a == b,
+  };
+
+  /// Computes the next run after manually running an active rule on [today].
+  /// Mirrors recurring.Schedule.NextAfterManualRun on the server.
+  String nextAfterManualRun(String nextRunOn, String today) => samePeriod(nextRunOn, today) ? nextRun(nextRunOn) : nextRunOn;
 }
