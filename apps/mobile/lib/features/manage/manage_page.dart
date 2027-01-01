@@ -44,7 +44,7 @@ class _ManagePageState extends ConsumerState<ManagePage> {
       leave: Leave.none,
       header: HeaderFigure(l.t('wallet.total'), l.money(wallets.value?.totalAssets ?? 0)),
       children: [
-        SectionTitle(l.t('nav.wallets'), onTap: () => open(const WalletsPage())),
+        SectionTitle(l.t('nav.wallets'), icon: LineIcon.wallet, onTap: () => open(const WalletsPage())),
         Load(
           wallets,
           heights: const [206],
@@ -61,6 +61,7 @@ class _ManagePageState extends ConsumerState<ManagePage> {
         const SizedBox(height: 14),
         SectionTitle(
           l.t('nav.categories'),
+          icon: LineIcon.tag,
           trailing: TextButton.icon(
             onPressed: () => open(SortCategoriesPage(kind: _kind)),
             style: TextButton.styleFrom(minimumSize: const Size(44, 44), padding: const EdgeInsets.only(left: 12)),
@@ -96,7 +97,7 @@ class _ManagePageState extends ConsumerState<ManagePage> {
           ),
         ),
         const SizedBox(height: 14),
-        SectionTitle(l.t('settings.quick'), onTap: () => open(const QuickEntriesPage())),
+        SectionTitle(l.t('settings.quick'), icon: LineIcon.zap, onTap: () => open(const QuickEntriesPage())),
         Load(
           ref.quickEntries,
           heights: const [108],
@@ -117,7 +118,7 @@ class _ManagePageState extends ConsumerState<ManagePage> {
           },
         ),
         const SizedBox(height: 14),
-        SectionTitle(l.t('nav.goals'), onTap: () => open(const GoalsPage())),
+        SectionTitle(l.t('nav.goals'), icon: LineIcon.target, onTap: () => open(const GoalsPage())),
         Load(
           ref.goals,
           heights: const [120],
@@ -129,7 +130,7 @@ class _ManagePageState extends ConsumerState<ManagePage> {
           },
         ),
         const SizedBox(height: 14),
-        SectionTitle(l.t('nav.recurring'), onTap: () => open(const RecurringPage())),
+        SectionTitle(l.t('nav.recurring'), icon: LineIcon.refreshCw, onTap: () => open(const RecurringPage())),
         Load(
           ref.recurring,
           heights: const [66],
@@ -160,7 +161,7 @@ class _ManagePageState extends ConsumerState<ManagePage> {
           },
         ),
         const SizedBox(height: 14),
-        SectionTitle(l.t('nav.debts'), onTap: () => open(const DebtsPage())),
+        SectionTitle(l.t('nav.debts'), icon: LineIcon.user, onTap: () => open(const DebtsPage())),
         Load(
           ref.debts,
           heights: const [70],

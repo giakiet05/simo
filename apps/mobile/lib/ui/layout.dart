@@ -368,13 +368,16 @@ class CardBox extends StatelessWidget {
   );
 }
 
-/// The title of a part of a screen. [onTap] adds an arrow.
+/// The title of a part of a screen. [onTap] adds an arrow; [icon] draws a soft rounded badge before the text.
 class SectionTitle extends StatelessWidget {
   /// Creates the title.
-  const SectionTitle(this.text, {this.onTap, this.trailing, super.key});
+  const SectionTitle(this.text, {this.icon, this.onTap, this.trailing, super.key});
 
   /// The words.
   final String text;
+
+  /// Optional icon shown in a soft teal rounded square before [text].
+  final LineIcon? icon;
 
   /// Opens the screen behind the part.
   final VoidCallback? onTap;
@@ -390,6 +393,16 @@ class SectionTitle extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 44),
       child: Row(
         children: [
+          if (icon case final icon?) ...[
+            Container(
+              width: 28,
+              height: 28,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: Palette.soft, borderRadius: BorderRadius.circular(8)),
+              child: Line(icon, size: 16, color: Palette.brand),
+            ),
+            const SizedBox(width: 10),
+          ],
           Expanded(
             child: Semantics(header: true, child: Text(text, style: Styles.heading)),
           ),
