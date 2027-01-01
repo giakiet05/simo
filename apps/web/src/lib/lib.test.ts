@@ -9,7 +9,7 @@ import { limitUse } from './limit.ts'
 import { createLocale } from './locale.ts'
 import { moved } from './order.ts'
 import { ringParts } from './ring.ts'
-import { describeSchedule } from './schedule.ts'
+import { describeSchedule, nextAfterManualRun } from './schedule.ts'
 import { newId } from './uuid.ts'
 
 const marks = { group: ',', decimal: '.' }
@@ -150,6 +150,15 @@ describe('schedule', () => {
     expect(say('week', 2, [1, 4])).toBe('T2, T5, mỗi 2 tuần')
     expect(say('month', 1, null, 5)).toBe('Ngày 5 mỗi tháng')
     expect(say('year', 1, null, 5)).toBe('Mỗi năm')
+  })
+  test('next after manual run', () => {
+    expect(nextAfterManualRun({ frequency: 'month', every: 1, weekdays: null, month_day: 1 }, '2027-01-01', '2026-12-31')).toBe('2027-01-01')
+    expect(nextAfterManualRun({ frequency: 'month', every: 1, weekdays: null, month_day: 2 }, '2027-01-02', '2027-01-01')).toBe('2027-02-02')
+    expect(nextAfterManualRun({ frequency: 'month', every: 1, weekdays: null, month_day: 2 }, '2027-02-02', '2027-01-05')).toBe('2027-02-02')
+    expect(nextAfterManualRun({ frequency: 'week', every: 1, weekdays: [5], month_day: null }, '2027-01-08', '2027-01-04')).toBe('2027-01-15')
+    expect(nextAfterManualRun({ frequency: 'week', every: 1, weekdays: [1, 3, 5], month_day: null }, '2027-01-04', '2027-01-03')).toBe('2027-01-04')
+    expect(nextAfterManualRun({ frequency: 'year', every: 1, weekdays: null, month_day: 15 }, '2027-06-15', '2027-01-01')).toBe('2028-06-15')
+    expect(nextAfterManualRun({ frequency: 'day', every: 1, weekdays: null, month_day: null }, '2027-01-01', '2027-01-01')).toBe('2027-01-02')
   })
 })
 
