@@ -127,6 +127,31 @@ func (s Schedule) CatchUp(next, today calendar.Date) calendar.Date {
 	return next
 }
 
+// SamePeriod reports whether a and b fall inside the same schedule period
+// (same day for daily, same ISO week for weekly, same month for monthly, same year for yearly).
+func (s Schedule) SamePeriod(a, b calendar.Date) bool {
+	switch s.Frequency {
+	case Monthly:
+		return a.Month() == b.Month()
+	case Yearly:
+		return a.Year() == b.Year()
+	case Weekly:
+		return a.AddDays(1-a.ISOWeekday()) == b.AddDays(1-b.ISOWeekday())
+	default:
+		return a == b
+	}
+}
+
+// NextAfterManualRun returns the next scheduled run after manually running the rule on today.
+// Running inside the same period as nextRunOn consumes that run and moves the schedule forward;
+// running in an earlier period leaves nextRunOn untouched.
+func (s Schedule) NextAfterManualRun(nextRunOn, today calendar.Date) calendar.Date {
+	if s.SamePeriod(nextRunOn, today) {
+		return s.Next(nextRunOn)
+	}
+	return nextRunOn
+}
+
 // Between lists the runs from next up to and including last.
 func (s Schedule) Between(next, last calendar.Date) []calendar.Date {
 	var dates []calendar.Date

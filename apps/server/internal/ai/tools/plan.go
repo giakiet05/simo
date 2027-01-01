@@ -152,7 +152,7 @@ func (s Services) planTools() []*Tool {
 				item, undoID, err := s.Rules.Update(ctx, a, input.ID, input.Patch)
 				return saved("recurring_saved", item, undoID), err
 			}).writes(one),
-		define("recurring_run", "Record a recurring rule today without moving its schedule.", fields{"id!": ""},
+		define("recurring_run", "Record a recurring rule today. When today is in the same period as next_run_on, the server advances next_run_on so the period does not run twice.", fields{"id!": ""},
 			func(ctx context.Context, a actor.Actor, input byID) (Result, error) {
 				item, undoID, _, err := s.Rules.RunNow(ctx, a, input.ID, nil)
 				return saved("transactions_saved", newTransactionsCard("transaction_create", []transaction.Transaction{item}), undoID), err

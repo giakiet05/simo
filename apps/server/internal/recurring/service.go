@@ -358,12 +358,14 @@ type runNow struct {
 	TransactionID *uuid.UUID `json:"transaction_id"`
 }
 
-// Run records the rule today without moving its schedule.
+// Run records the rule today and advances its schedule when today is in the same period as next_run_on.
 func (s *Service) Run(ctx context.Context, a actor.Actor, id uuid.UUID, input runNow) (transaction.Transaction, *uuid.UUID, bool, error) {
 	return s.RunNow(ctx, a, id, input.TransactionID)
 }
 
 // RunNow records the rule today. transactionID makes retries safe and may be nil.
+// If the active rule's next_run_on falls in the same schedule period as today, it advances
+// by one step so the rule does not run twice in the same period.
 func (s *Service) RunNow(ctx context.Context, a actor.Actor, id uuid.UUID, transactionID *uuid.UUID) (item transaction.Transaction, undoID *uuid.UUID, isNew bool, err error) {
 	undoID, err = s.changes.Run(ctx, a, "recurring.run", func(u *undo.Unit) error {
 		rule, err := get(ctx, u, a, id)
@@ -374,7 +376,21 @@ func (s *Service) RunNow(ctx context.Context, a actor.Actor, id uuid.UUID, trans
 			ID: transactionID, Kind: rule.Kind, Amount: rule.Amount, Note: Note(rule.Name),
 			WalletID: rule.WalletID, CategoryID: rule.CategoryID, RecurringRuleID: &rule.ID,
 		})
-		return err
+		if err != nil || !isNew || !rule.IsActive {
+			return err
+		}
+		next := rule.NextAfterManualRun(rule.NextRunOn, a.Today())
+		if next == rule.NextRunOn {
+			return nil
+		}
+		if err := u.Track(ctx, "recurring_rules", id); err != nil {
+			return err
+		}
+		if _, err := u.Exec(ctx, `UPDATE recurring_rules SET next_run_on = $3, updated_at = now() WHERE user_id = $1 AND id = $2`,
+			a.UserID, id, next); err != nil {
+			return fmt.Errorf("advance recurring rule: %w", err)
+		}
+		return nil
 	})
 	return item, undoID, isNew, err
 }

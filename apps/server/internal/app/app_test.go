@@ -398,10 +398,18 @@ func TestRecurring(t *testing.T) {
 	assert.Equal(t, day(0), c.ok("PATCH", "/recurring-rules/"+id, object{"is_active": true})["next_run_on"], "time spent off is skipped")
 
 	manual := uuid.NewString()
-	require.Equal(t, http.StatusCreated, c.send("POST", "/recurring-rules/"+id+"/run", object{"transaction_id": manual}).Status)
+	_, runUndo := c.changed("POST", "/recurring-rules/"+id+"/run", object{"transaction_id": manual})
 	require.Equal(t, http.StatusOK, c.send("POST", "/recurring-rules/"+id+"/run", object{"transaction_id": manual}).Status)
-	assert.Equal(t, day(0), c.ok("GET", "/recurring-rules/"+id, nil)["next_run_on"])
+	assert.Equal(t, day(1), c.ok("GET", "/recurring-rules/"+id, nil)["next_run_on"], "running on the due day advances to tomorrow")
 	assert.Equal(t, "Định kỳ: Bus", c.ok("GET", "/transactions/"+manual, nil)["note"])
+	// Running a second time on the same day keeps tomorrow (Option A).
+	second := uuid.NewString()
+	c.ok("POST", "/recurring-rules/"+id+"/run", object{"transaction_id": second})
+	assert.Equal(t, day(1), c.ok("GET", "/recurring-rules/"+id, nil)["next_run_on"])
+	// Undoing the first manual run restores next_run_on back to today.
+	c.undo(runUndo)
+	assert.Equal(t, day(0), c.ok("GET", "/recurring-rules/"+id, nil)["next_run_on"])
+	c.ok("POST", "/recurring-rules/"+id+"/run", object{"transaction_id": manual})
 
 	updated := c.ok("PATCH", "/recurring-rules/"+id, object{"frequency": "month", "month_day": 31})
 	assert.Equal(t, 31.0, updated["month_day"])
